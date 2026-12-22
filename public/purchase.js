@@ -81,6 +81,47 @@ export function financingQuote(terms,{minDeposit=0,requiresLoan=false}={}) {
   };
 }
 
+export const maxPurchaseAddition = 1000000;
+
+function purchaseAmount(value) {
+  if (value == null || value === '') return null;
+  const amount = Number(value);
+  return Number.isSafeInteger(amount) && amount >= 0 && amount <= maxPurchaseAddition ? amount : null;
+}
+
+export function purchaseSelection(car, fields) {
+  const requested = new Set(fields.getAll('utstyr'));
+  const equipment = (car.equipment || []).filter(item =>
+    item.status === 'extra' && Number.isFinite(item.price) && requested.has(item.id));
+  const extras = equipment.reduce((sum,item)=>sum+item.price,0);
+  const additional = purchaseAmount(fields.get('tillegg'));
+  const delivery = purchaseAmount(fields.get('levering'));
+  return {equipment,extras,additional,delivery,added:extras+(additional??0)+(delivery??0)};
+}
+
+export function purchaseLoanLink(car,offer,selection) {
+  const query = new URLSearchParams({bil:car.id});
+  if (offer) query.set('tilbud',offer.id);
+  for (const item of selection.equipment) query.append('utstyr',item.id);
+  if (selection.additional != null) query.set('tillegg',selection.additional);
+  if (selection.delivery != null) query.set('levering',selection.delivery);
+  return '/finansiering/?'+query;
+}
+
+export function priceWithAdditions(price,selection) {
+  return price == null ? null : price+selection.added;
+}
+
+export function campaignPreview(offer,base,selection) {
+  const price = priceWithAdditions(offer?.financePrice ?? base,selection);
+  if (!offer || price == null) return null;
+  const deposit = Math.min(price,Math.max(50000,Math.ceil(price*offer.minDeposit/100)));
+  const quote = financingQuote({price,deposit,years:offer.loanYears,rate:offer.afterRate,
+    introRate:offer.rate,introMonths:offer.months,setup:offer.setup,monthlyFee:offer.monthlyFee,
+    setupFinanced:offer.setupFinanced===true},{minDeposit:offer.minDeposit,requiresLoan:true});
+  return quote.phases?.length ? {price,deposit,quote} : null;
+}
+
 export function ownershipCost(settings,car) {
   const {years,annualKm,electricityPrice,fuelPrice,depositPercent,termYears,rate,setup,monthlyFee,otherAnnual} = settings;
   const {price,resalePercent,powerShare,energyUse,fuelUse,insuranceAnnual,serviceAnnual} = car;

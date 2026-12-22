@@ -9,7 +9,7 @@ const originalPaths = new Set(['/logo.svg','/media/fjord.webp',...data.cars.map(
 const types = {'svg':'image/svg+xml','webp':'image/webp','png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','avif':'image/avif'};
 const dataURL = (bytes,type) => 'data:'+type+';base64,'+Buffer.from(bytes).toString('base64');
 const files = Object.fromEntries(await Promise.all([...originalPaths].map(async path=>[path,dataURL(await readFile(publicDir+path),types[path.split('.').at(-1)])])));
-const moduleNames = ['core','specs','view','purchase','purchase-view','purchase-app','finance-app','app'];
+const moduleNames = ['core','specs','purchase','view','purchase-view','purchase-app','finance-app','app'];
 const code = Object.fromEntries(await Promise.all(moduleNames.map(async name=>[name,await readFile(join(publicDir,name+'.js'),'utf8')])));
 const style = (await readFile(join(publicDir,'style.css'),'utf8')).replace('/media/fjord.webp',files['/media/fjord.webp']);
 const encodeJSON = value => JSON.stringify(value).replaceAll('<','\\u003C');

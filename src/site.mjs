@@ -2,6 +2,7 @@ import { about, articleDetail, campaigns, carDetail, catalog, comparePage, esc, 
 import { articleHref, carHref, carTitle } from '../public/core.js';
 import { specs } from '../public/specs.js';
 import { buyerPage, installPage, ownershipPage } from '../public/purchase-view.js';
+import { equipmentStatuses } from './catalog.mjs';
 
 export function html(page,body) {
   const title = page.title ? page.title + ' | Bilkjøpsguide' : 'Bilkjøpsguide – finn din neste nybil';
@@ -34,6 +35,11 @@ export const schema = {
       checked:{type:'string',format:'date'},verified:{type:'boolean'},availability:{type:'string'},
       source:{type:'string',format:'uri'},specSource:{...optional('string'),format:'uri'},serviceSource:{...optional('string'),format:'uri'},maker:{type:'string',format:'uri'},
       image:optional('string'),imageSource:optional('string'),note:optional('string'),
+      summary:optional('string'),deliveryContext:optional('string'),
+      equipmentSource:{...optional('string'),format:'uri'},equipmentChecked:{...optional('string'),format:'date'},
+      equipment:{...optional('array'),items:{type:'object',required:['id','label','status'],properties:{
+        id:{type:'string'},label:{type:'string'},status:{enum:equipmentStatuses},price:optional('integer'),detail:optional('string')
+      }}},
       featured:optional('number'),
       ...Object.fromEntries(specs.map(s=>[s.key,{...optional(s.type),title:s.label,description:s.unit ? 'Enhet: '+s.unit : s.label}]))
     }},
@@ -92,7 +98,7 @@ export function renderPage(path, data, options = {}) {
     const car = data.cars.find(item=>item.id===vehicle[1]);
     if (!car) return null;
     const title = carTitle(car)+' '+car.trim;
-    return html({path,title,description:'Pris og spesifikasjoner for '+title+'.'},carDetail(car,data));
+    return html({path,title,description:car.summary||'Pris, utstyr og spesifikasjoner for '+title+'.'},carDetail(car,data));
   }
   const post = path.match(/^\/nyheter\/([a-z0-9-]+)\/$/);
   if (post) {

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-20",
+  "updated": "2026-12-22",
   "cars": [
     {
       "id": "dongfeng-box-go",
@@ -605,7 +605,31 @@
       "chargeMinutes": 23,
       "featured": 6,
       "fuelUse": null,
-      "priceUntil": null
+      "priceUntil": null,
+      "summary": "Innstegsutgaven av ID. Polo. Vinterpakke følger med, og varmepumpe kan velges.",
+      "equipmentSource": "https://www.volkswagen.no/idhub/content/dam/onehub_pkw/importers/no/priser-og-brosjyrer/id-polo/prisliste-id-polo.pdf",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "winter-pack",
+          "label": "Vinterpakke",
+          "status": "standard",
+          "detail": "Oppvarmet ratt og forseter, samt to klimasoner."
+        },
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "extra",
+          "detail": "Se gjeldende pris med avgifter i konfiguratoren."
+        },
+        {
+          "id": "towbar",
+          "label": "Tilhengerfeste",
+          "status": "extra",
+          "detail": "Avtakbart feste. Se gjeldende pris i konfiguratoren."
+        }
+      ],
+      "deliveryContext": "Veiledende pris inkluderer registreringsavgift og vrakpant levert Oslo."
     },
     {
       "id": "gac-aion-ut-luxury",
@@ -1030,7 +1054,40 @@
       "chargeMinutes": 23,
       "featured": 3,
       "priceUntil": null,
-      "fuelUse": null
+      "fuelUse": null,
+      "summary": "Den minste batteriversjonen av Life, med varmepumpe og utvidet infotainment som standard.",
+      "equipmentSource": "https://www.volkswagen.no/idhub/content/dam/onehub_pkw/importers/no/priser-og-brosjyrer/id-polo/prisliste-id-polo.pdf",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "winter-pack",
+          "label": "Vinterpakke",
+          "status": "standard",
+          "detail": "Oppvarmet ratt og forseter, samt to klimasoner."
+        },
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "standard"
+        },
+        {
+          "id": "infotainment-pack",
+          "label": "Innovision Pro",
+          "status": "standard"
+        },
+        {
+          "id": "towbar",
+          "label": "Tilhengerfeste",
+          "status": "extra",
+          "detail": "Avtakbart feste. Se gjeldende pris i konfiguratoren."
+        },
+        {
+          "id": "panoramic-roof",
+          "label": "Panoramaglasstak",
+          "status": "extra"
+        }
+      ],
+      "deliveryContext": "Veiledende pris inkluderer registreringsavgift og vrakpant levert Oslo."
     },
     {
       "id": "nissan-micra-52-kwh-advance-fwd",
@@ -3653,7 +3710,19 @@
       "fuelUse": null,
       "priceUntil": null,
       "servicePlan": "Etter vedlikeholdsplan",
-      "serviceSource": "https://www.tesla.com/no_no/support/vehicle-maintenance"
+      "serviceSource": "https://www.tesla.com/no_no/support/vehicle-maintenance",
+      "summary": "Bakhjulsdrevet Model 3. Tesla tilbyr ettermontering av avtakbart tilhengerfeste.",
+      "equipmentSource": "https://shop.tesla.com/no_no/product/model-3-tow-package",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "towbar",
+          "label": "Tilhengerfeste",
+          "status": "extra",
+          "price": 13750,
+          "detail": "Ettermontering. Prisen hos Tesla inkluderer montering og frakt til servicesenteret."
+        }
+      ]
     },
     {
       "id": "peugeot-e-2008-gt-156-hk",
@@ -4082,7 +4151,27 @@
       "chargeMinutes": 24,
       "featured": 10,
       "priceUntil": null,
-      "fuelUse": null
+      "fuelUse": null,
+      "summary": "ID. Polo Life med større batteri, varmepumpe og nøkkelfri tilgang.",
+      "equipmentSource": "https://www.volkswagen.no/no/alle-bilmodeller.html/__app/id-polo.app",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "standard"
+        },
+        {
+          "id": "infotainment-pack",
+          "label": "Innovision Pro",
+          "status": "standard"
+        },
+        {
+          "id": "keyless",
+          "label": "Nøkkelfri tilgang",
+          "status": "standard"
+        }
+      ]
     },
     {
       "id": "mini-cooper-e-john-cooper-works-trim",
@@ -4223,7 +4312,58 @@
       "featured": 1,
       "fuelUse": null,
       "priceUntil": null,
-      "specSource": "https://www.skoda-auto.no/_doc/293e338b-26f2-4601-9123-356e20a88ca5"
+      "specSource": "https://www.skoda-auto.no/_doc/293e338b-26f2-4601-9123-356e20a88ca5",
+      "summary": "Den bakhjulsdrevne innstegsutgaven. Oppvarmet ratt og forseter følger med.",
+      "equipmentSource": "https://www.skoda-auto.no/_doc/293e338b-26f2-4601-9123-356e20a88ca5",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "heated-steering",
+          "label": "Oppvarmet ratt",
+          "status": "standard"
+        },
+        {
+          "id": "heated-front-seats",
+          "label": "Oppvarmede forseter",
+          "status": "standard"
+        },
+        {
+          "id": "navigation",
+          "label": "Navigasjon",
+          "status": "standard"
+        },
+        {
+          "id": "towbar",
+          "label": "Tilhengerfeste",
+          "status": "extra",
+          "price": 12625,
+          "detail": "Fabrikkmontert, foldbart feste."
+        },
+        {
+          "id": "luggage-pack",
+          "label": "Bagasjeromspakke",
+          "status": "extra",
+          "price": 7000,
+          "detail": "Variabelt gulv, matte, nett og 230 V-uttak."
+        },
+        {
+          "id": "luggage-net",
+          "label": "Delingsnett",
+          "status": "extra",
+          "price": 2313
+        },
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "unavailable"
+        },
+        {
+          "id": "winter-pack",
+          "label": "Vinterpakke",
+          "status": "unavailable"
+        }
+      ],
+      "deliveryContext": "Veiledende pris inkluderer registreringsavgift og levering til Oslo."
     },
     {
       "id": "mini-aceman-se-blackyard",
@@ -4737,7 +4877,61 @@
       "energyUse": 15.3,
       "chargeMinutes": 26,
       "power": 190,
-      "boot": 470
+      "boot": 470,
+      "summary": "Bakhjulsdrevet Elroq med samme batteristørrelse som Essence 60 og flere muligheter for tilvalg.",
+      "equipmentSource": "https://www.skoda-auto.no/_doc/293e338b-26f2-4601-9123-356e20a88ca5",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "heated-steering",
+          "label": "Oppvarmet ratt",
+          "status": "standard"
+        },
+        {
+          "id": "heated-front-seats",
+          "label": "Oppvarmede forseter",
+          "status": "standard"
+        },
+        {
+          "id": "navigation",
+          "label": "Navigasjon",
+          "status": "standard"
+        },
+        {
+          "id": "towbar",
+          "label": "Tilhengerfeste",
+          "status": "extra",
+          "price": 12625,
+          "detail": "Fabrikkmontert, foldbart feste."
+        },
+        {
+          "id": "luggage-pack",
+          "label": "Bagasjeromspakke",
+          "status": "extra",
+          "price": 7000,
+          "detail": "Variabelt gulv, matte, nett og 230 V-uttak."
+        },
+        {
+          "id": "luggage-net",
+          "label": "Delingsnett",
+          "status": "extra",
+          "price": 2313
+        },
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "extra",
+          "price": 15875
+        },
+        {
+          "id": "winter-pack",
+          "label": "Vinterpakke",
+          "status": "extra",
+          "price": 8625,
+          "detail": "Oppvarmet frontrute og bakseter, samt tre klimasoner."
+        }
+      ],
+      "deliveryContext": "Veiledende pris inkluderer registreringsavgift og levering til Oslo."
     },
     {
       "id": "skoda-elroq-selection-85x",
@@ -4763,7 +4957,60 @@
       "energyUse": 15.6,
       "chargeMinutes": 29,
       "power": 300,
-      "boot": 470
+      "boot": 470,
+      "summary": "Elroq med firehjulsdrift, 77 kWh netto og varmepumpe som standard.",
+      "equipmentSource": "https://www.skoda-auto.no/_doc/293e338b-26f2-4601-9123-356e20a88ca5",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "heated-steering",
+          "label": "Oppvarmet ratt",
+          "status": "standard"
+        },
+        {
+          "id": "heated-front-seats",
+          "label": "Oppvarmede forseter",
+          "status": "standard"
+        },
+        {
+          "id": "navigation",
+          "label": "Navigasjon",
+          "status": "standard"
+        },
+        {
+          "id": "towbar",
+          "label": "Tilhengerfeste",
+          "status": "extra",
+          "price": 12625,
+          "detail": "Fabrikkmontert, foldbart feste."
+        },
+        {
+          "id": "luggage-pack",
+          "label": "Bagasjeromspakke",
+          "status": "extra",
+          "price": 7000,
+          "detail": "Variabelt gulv, matte, nett og 230 V-uttak."
+        },
+        {
+          "id": "luggage-net",
+          "label": "Delingsnett",
+          "status": "extra",
+          "price": 2313
+        },
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "standard"
+        },
+        {
+          "id": "winter-pack",
+          "label": "Vinterpakke",
+          "status": "extra",
+          "price": 8625,
+          "detail": "Oppvarmet frontrute og bakseter, samt tre klimasoner."
+        }
+      ],
+      "deliveryContext": "Veiledende pris inkluderer registreringsavgift og levering til Oslo."
     },
     {
       "id": "skoda-elroq-rs",
@@ -4789,7 +5036,66 @@
       "energyUse": 15.7,
       "chargeMinutes": 29,
       "power": 340,
-      "boot": 470
+      "boot": 470,
+      "summary": "Sportsutgaven med firehjulsdrift og varmepumpe som standard.",
+      "equipmentSource": "https://www.skoda-auto.no/_doc/293e338b-26f2-4601-9123-356e20a88ca5",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "heated-steering",
+          "label": "Oppvarmet ratt",
+          "status": "standard"
+        },
+        {
+          "id": "heated-front-seats",
+          "label": "Oppvarmede forseter",
+          "status": "standard"
+        },
+        {
+          "id": "navigation",
+          "label": "Navigasjon",
+          "status": "standard"
+        },
+        {
+          "id": "towbar",
+          "label": "Tilhengerfeste",
+          "status": "extra",
+          "price": 12625,
+          "detail": "Fabrikkmontert, foldbart feste."
+        },
+        {
+          "id": "luggage-pack",
+          "label": "Bagasjeromspakke",
+          "status": "extra",
+          "price": 7000,
+          "detail": "Variabelt gulv, matte, nett og 230 V-uttak."
+        },
+        {
+          "id": "luggage-net",
+          "label": "Delingsnett",
+          "status": "extra",
+          "price": 2313
+        },
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "standard"
+        },
+        {
+          "id": "electric-driver-seat",
+          "label": "Elektrisk førersete",
+          "status": "standard",
+          "detail": "Med minne og massasje."
+        },
+        {
+          "id": "winter-pack",
+          "label": "Vinterpakke",
+          "status": "extra",
+          "price": 8625,
+          "detail": "Oppvarmet frontrute og bakseter, samt tre klimasoner."
+        }
+      ],
+      "deliveryContext": "Veiledende pris inkluderer registreringsavgift og levering til Oslo."
     },
     {
       "id": "volkswagen-id4-pro-4motion-exclusive-limited",
@@ -5703,7 +6009,40 @@
       "acCharging": 11,
       "battery": 81.4,
       "boot": 566,
-      "tow": 1200
+      "tow": 1200,
+      "summary": "Forhjulsdrevet EV5 med oppvarmet ratt og ryggekamera.",
+      "equipmentSource": "https://media.crystallize.com/bos-ecom-prod/26/7/13/c0b48e03/2026-kia-norge-ev5_ov_kundeprisliste-mars-01-03-2026.pdf",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "heated-steering",
+          "label": "Oppvarmet ratt",
+          "status": "standard"
+        },
+        {
+          "id": "rear-camera",
+          "label": "Ryggekamera",
+          "status": "standard"
+        },
+        {
+          "id": "smartphone-integration",
+          "label": "Apple CarPlay og Android Auto",
+          "status": "standard",
+          "detail": "Trådløs tilkobling"
+        },
+        {
+          "id": "acoustic-windscreen",
+          "label": "Støydempet frontrute",
+          "status": "standard"
+        },
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "extra",
+          "price": 12900
+        }
+      ],
+      "deliveryContext": "Veiledende pris inkluderer frakt og levering sør for Nordland. Fra Nordland og nordover kan det komme frakttillegg."
     },
     {
       "id": "kia-ev5-first-edition-fwd",
@@ -5729,7 +6068,18 @@
       "acCharging": 11,
       "battery": 81.4,
       "boot": 566,
-      "tow": 1200
+      "tow": 1200,
+      "equipmentSource": "https://media.crystallize.com/bos-ecom-prod/26/7/13/c0b48e03/2026-kia-norge-ev5_ov_kundeprisliste-mars-01-03-2026.pdf",
+      "equipmentChecked": "2026-12-22",
+      "deliveryContext": "Veiledende pris inkluderer frakt og levering sør for Nordland. Fra Nordland og nordover kan det komme frakttillegg.",
+      "summary": "Forhjulsdrevet EV5 med utstyrsnivået First Edition.",
+      "equipment": [
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "standard"
+        }
+      ]
     },
     {
       "id": "kia-ev5-air-awd",
@@ -5755,7 +6105,40 @@
       "acCharging": 11,
       "battery": 81.4,
       "boot": 566,
-      "tow": 1800
+      "tow": 1800,
+      "summary": "Firehjulsdrevet EV5 med Air-utstyr og trådløs mobiltilkobling.",
+      "equipmentSource": "https://media.crystallize.com/bos-ecom-prod/26/7/13/c0b48e03/2026-kia-norge-ev5_ov_kundeprisliste-mars-01-03-2026.pdf",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "heated-steering",
+          "label": "Oppvarmet ratt",
+          "status": "standard"
+        },
+        {
+          "id": "rear-camera",
+          "label": "Ryggekamera",
+          "status": "standard"
+        },
+        {
+          "id": "smartphone-integration",
+          "label": "Apple CarPlay og Android Auto",
+          "status": "standard",
+          "detail": "Trådløs tilkobling"
+        },
+        {
+          "id": "acoustic-windscreen",
+          "label": "Støydempet frontrute",
+          "status": "standard"
+        },
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "extra",
+          "price": 12900
+        }
+      ],
+      "deliveryContext": "Veiledende pris inkluderer frakt og levering sør for Nordland. Fra Nordland og nordover kan det komme frakttillegg."
     },
     {
       "id": "kia-ev5-exclusive-awd",
@@ -5781,7 +6164,54 @@
       "acCharging": 11,
       "battery": 81.4,
       "boot": 566,
-      "tow": 1800
+      "tow": 1800,
+      "summary": "Firehjulsdrevet EV5 med blant annet elektrisk bakluke og elektrisk førersete.",
+      "equipmentSource": "https://media.crystallize.com/bos-ecom-prod/26/7/13/c0b48e03/2026-kia-norge-ev5_ov_kundeprisliste-mars-01-03-2026.pdf",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "heated-steering",
+          "label": "Oppvarmet ratt",
+          "status": "standard"
+        },
+        {
+          "id": "rear-camera",
+          "label": "Ryggekamera",
+          "status": "standard"
+        },
+        {
+          "id": "smartphone-integration",
+          "label": "Apple CarPlay og Android Auto",
+          "status": "standard",
+          "detail": "Trådløs tilkobling"
+        },
+        {
+          "id": "acoustic-windscreen",
+          "label": "Støydempet frontrute",
+          "status": "standard"
+        },
+        {
+          "id": "tinted-windows",
+          "label": "Mørke ruter bak",
+          "status": "standard"
+        },
+        {
+          "id": "electric-driver-seat",
+          "label": "Elektrisk førersete",
+          "status": "standard"
+        },
+        {
+          "id": "electric-tailgate",
+          "label": "Elektrisk bakluke",
+          "status": "standard"
+        },
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "standard"
+        }
+      ],
+      "deliveryContext": "Veiledende pris inkluderer frakt og levering sør for Nordland. Fra Nordland og nordover kan det komme frakttillegg."
     },
     {
       "id": "kia-ev5-gt-line-edition-awd",
@@ -5807,7 +6237,59 @@
       "acCharging": 11,
       "battery": 81.4,
       "boot": 566,
-      "tow": 1800
+      "tow": 1800,
+      "summary": "Firehjulsdrevet EV5 med GT Line-design og 360°-kamera.",
+      "equipmentSource": "https://media.crystallize.com/bos-ecom-prod/26/7/13/c0b48e03/2026-kia-norge-ev5_ov_kundeprisliste-mars-01-03-2026.pdf",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "heated-steering",
+          "label": "Oppvarmet ratt",
+          "status": "standard"
+        },
+        {
+          "id": "rear-camera",
+          "label": "Ryggekamera",
+          "status": "standard"
+        },
+        {
+          "id": "smartphone-integration",
+          "label": "Apple CarPlay og Android Auto",
+          "status": "standard",
+          "detail": "Trådløs tilkobling"
+        },
+        {
+          "id": "acoustic-windscreen",
+          "label": "Støydempet frontrute",
+          "status": "standard"
+        },
+        {
+          "id": "tinted-windows",
+          "label": "Mørke ruter bak",
+          "status": "standard"
+        },
+        {
+          "id": "electric-driver-seat",
+          "label": "Elektrisk førersete",
+          "status": "standard"
+        },
+        {
+          "id": "electric-tailgate",
+          "label": "Elektrisk bakluke",
+          "status": "standard"
+        },
+        {
+          "id": "surround-camera",
+          "label": "360°-kamera",
+          "status": "standard"
+        },
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "standard"
+        }
+      ],
+      "deliveryContext": "Veiledende pris inkluderer frakt og levering sør for Nordland. Fra Nordland og nordover kan det komme frakttillegg."
     },
     {
       "id": "kia-ev5-gt-line-awd",
@@ -5833,7 +6315,70 @@
       "acCharging": 11,
       "battery": 81.4,
       "boot": 566,
-      "tow": 1800
+      "tow": 1800,
+      "summary": "Firehjulsdrevet EV5 med blant annet 360°-kamera og ventilerte forseter.",
+      "equipmentSource": "https://media.crystallize.com/bos-ecom-prod/26/7/13/c0b48e03/2026-kia-norge-ev5_ov_kundeprisliste-mars-01-03-2026.pdf",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "heated-steering",
+          "label": "Oppvarmet ratt",
+          "status": "standard"
+        },
+        {
+          "id": "rear-camera",
+          "label": "Ryggekamera",
+          "status": "standard"
+        },
+        {
+          "id": "smartphone-integration",
+          "label": "Apple CarPlay og Android Auto",
+          "status": "standard",
+          "detail": "Trådløs tilkobling"
+        },
+        {
+          "id": "acoustic-windscreen",
+          "label": "Støydempet frontrute",
+          "status": "standard"
+        },
+        {
+          "id": "tinted-windows",
+          "label": "Mørke ruter bak",
+          "status": "standard"
+        },
+        {
+          "id": "electric-driver-seat",
+          "label": "Elektrisk førersete",
+          "status": "standard"
+        },
+        {
+          "id": "electric-tailgate",
+          "label": "Elektrisk bakluke",
+          "status": "standard"
+        },
+        {
+          "id": "surround-camera",
+          "label": "360°-kamera",
+          "status": "standard"
+        },
+        {
+          "id": "ventilated-front-seats",
+          "label": "Ventilerte forseter",
+          "status": "standard"
+        },
+        {
+          "id": "panoramic-roof",
+          "label": "Panoramaglasstak",
+          "status": "extra",
+          "price": 17900
+        },
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "standard"
+        }
+      ],
+      "deliveryContext": "Veiledende pris inkluderer frakt og levering sør for Nordland. Fra Nordland og nordover kan det komme frakttillegg."
     },
     {
       "id": "kia-ev5-gt-awd",
@@ -6779,7 +7324,39 @@
       "range": 436,
       "energyUse": 14.9,
       "acCharging": 11,
-      "battery": 58.3
+      "battery": 58.3,
+      "summary": "Innstegsutgaven av EV3 med ryggekamera, oppvarmet ratt og adaptiv cruisekontroll.",
+      "equipmentSource": "https://media.crystallize.com/bos-ecom-prod/26/8/11/5e201e51/2027-kia-norge-ev3_sv_kundeprisliste-september-10-09-2026.pdf",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "heated-steering",
+          "label": "Oppvarmet ratt",
+          "status": "standard"
+        },
+        {
+          "id": "rear-camera",
+          "label": "Ryggekamera",
+          "status": "standard"
+        },
+        {
+          "id": "smartphone-integration",
+          "label": "Apple CarPlay og Android Auto",
+          "status": "standard"
+        },
+        {
+          "id": "adaptive-cruise",
+          "label": "Adaptiv cruisekontroll",
+          "status": "standard"
+        },
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "extra",
+          "price": 12900
+        }
+      ],
+      "deliveryContext": "Veiledende pris inkluderer frakt og levering sør for Nordland. Fra Nordland og nordover kan det komme frakttillegg."
     },
     {
       "id": "kia-ev3-exclusive-standard-range",
@@ -6805,7 +7382,58 @@
       "range": 434,
       "energyUse": 15,
       "acCharging": 11,
-      "battery": 58.3
+      "battery": 58.3,
+      "summary": "EV3 med standardbatteri og komfortutstyr som varmepumpe, elektrisk førersete og varme bak.",
+      "equipmentSource": "https://media.crystallize.com/bos-ecom-prod/26/8/11/5e201e51/2027-kia-norge-ev3_sv_kundeprisliste-september-10-09-2026.pdf",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "heated-steering",
+          "label": "Oppvarmet ratt",
+          "status": "standard"
+        },
+        {
+          "id": "rear-camera",
+          "label": "Ryggekamera",
+          "status": "standard"
+        },
+        {
+          "id": "smartphone-integration",
+          "label": "Apple CarPlay og Android Auto",
+          "status": "standard"
+        },
+        {
+          "id": "adaptive-cruise",
+          "label": "Adaptiv cruisekontroll",
+          "status": "standard"
+        },
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "standard"
+        },
+        {
+          "id": "electric-driver-seat",
+          "label": "Elektrisk førersete",
+          "status": "standard"
+        },
+        {
+          "id": "heated-rear-seats",
+          "label": "Oppvarmede bakseter",
+          "status": "standard"
+        },
+        {
+          "id": "wireless-charging",
+          "label": "Trådløs mobillading",
+          "status": "standard"
+        },
+        {
+          "id": "keyless",
+          "label": "Nøkkelfri tilgang",
+          "status": "standard"
+        }
+      ],
+      "deliveryContext": "Veiledende pris inkluderer frakt og levering sør for Nordland. Fra Nordland og nordover kan det komme frakttillegg."
     },
     {
       "id": "kia-ev3-exclusive-long-range-fwd",
@@ -6831,7 +7459,58 @@
       "range": 602,
       "energyUse": 15,
       "acCharging": 11,
-      "battery": 81.4
+      "battery": 81.4,
+      "summary": "Forhjulsdrevet EV3 med stort batteri og Exclusive-utstyr.",
+      "equipmentSource": "https://media.crystallize.com/bos-ecom-prod/26/8/11/5e201e51/2027-kia-norge-ev3_sv_kundeprisliste-september-10-09-2026.pdf",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "heated-steering",
+          "label": "Oppvarmet ratt",
+          "status": "standard"
+        },
+        {
+          "id": "rear-camera",
+          "label": "Ryggekamera",
+          "status": "standard"
+        },
+        {
+          "id": "smartphone-integration",
+          "label": "Apple CarPlay og Android Auto",
+          "status": "standard"
+        },
+        {
+          "id": "adaptive-cruise",
+          "label": "Adaptiv cruisekontroll",
+          "status": "standard"
+        },
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "standard"
+        },
+        {
+          "id": "electric-driver-seat",
+          "label": "Elektrisk førersete",
+          "status": "standard"
+        },
+        {
+          "id": "heated-rear-seats",
+          "label": "Oppvarmede bakseter",
+          "status": "standard"
+        },
+        {
+          "id": "wireless-charging",
+          "label": "Trådløs mobillading",
+          "status": "standard"
+        },
+        {
+          "id": "keyless",
+          "label": "Nøkkelfri tilgang",
+          "status": "standard"
+        }
+      ],
+      "deliveryContext": "Veiledende pris inkluderer frakt og levering sør for Nordland. Fra Nordland og nordover kan det komme frakttillegg."
     },
     {
       "id": "kia-ev3-gt-line-edition-long-range-fwd",
@@ -6857,7 +7536,63 @@
       "range": 586,
       "energyUse": 15.5,
       "acCharging": 11,
-      "battery": 81.4
+      "battery": 81.4,
+      "summary": "Forhjulsdrevet EV3 med stort batteri og GT Line Edition-utstyr, inkludert 360°-kamera.",
+      "equipmentSource": "https://media.crystallize.com/bos-ecom-prod/26/8/11/5e201e51/2027-kia-norge-ev3_sv_kundeprisliste-september-10-09-2026.pdf",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "heated-steering",
+          "label": "Oppvarmet ratt",
+          "status": "standard"
+        },
+        {
+          "id": "rear-camera",
+          "label": "Ryggekamera",
+          "status": "standard"
+        },
+        {
+          "id": "smartphone-integration",
+          "label": "Apple CarPlay og Android Auto",
+          "status": "standard"
+        },
+        {
+          "id": "adaptive-cruise",
+          "label": "Adaptiv cruisekontroll",
+          "status": "standard"
+        },
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "standard"
+        },
+        {
+          "id": "electric-driver-seat",
+          "label": "Elektrisk førersete",
+          "status": "standard"
+        },
+        {
+          "id": "heated-rear-seats",
+          "label": "Oppvarmede bakseter",
+          "status": "standard"
+        },
+        {
+          "id": "wireless-charging",
+          "label": "Trådløs mobillading",
+          "status": "standard"
+        },
+        {
+          "id": "keyless",
+          "label": "Nøkkelfri tilgang",
+          "status": "standard"
+        },
+        {
+          "id": "surround-camera",
+          "label": "360°-kamera",
+          "status": "standard"
+        }
+      ],
+      "deliveryContext": "Veiledende pris inkluderer frakt og levering sør for Nordland. Fra Nordland og nordover kan det komme frakttillegg."
     },
     {
       "id": "kia-ev3-exclusive-edition-long-range-awd",
@@ -6883,7 +7618,49 @@
       "range": 569,
       "energyUse": 15.9,
       "acCharging": 11,
-      "battery": 81.4
+      "battery": 81.4,
+      "summary": "Firehjulsdrevet EV3 med stort batteri, trådløs mobillading og mørke ruter bak.",
+      "equipmentSource": "https://media.crystallize.com/bos-ecom-prod/26/8/11/5e201e51/2027-kia-norge-ev3_sv_kundeprisliste-september-10-09-2026.pdf",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "heated-steering",
+          "label": "Oppvarmet ratt",
+          "status": "standard"
+        },
+        {
+          "id": "rear-camera",
+          "label": "Ryggekamera",
+          "status": "standard"
+        },
+        {
+          "id": "smartphone-integration",
+          "label": "Apple CarPlay og Android Auto",
+          "status": "standard"
+        },
+        {
+          "id": "adaptive-cruise",
+          "label": "Adaptiv cruisekontroll",
+          "status": "standard"
+        },
+        {
+          "id": "wireless-charging",
+          "label": "Trådløs mobillading",
+          "status": "standard"
+        },
+        {
+          "id": "tinted-windows",
+          "label": "Mørke ruter bak",
+          "status": "standard"
+        },
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "extra",
+          "price": 12900
+        }
+      ],
+      "deliveryContext": "Veiledende pris inkluderer frakt og levering sør for Nordland. Fra Nordland og nordover kan det komme frakttillegg."
     },
     {
       "id": "kia-ev3-exclusive-long-range-awd",
@@ -6909,7 +7686,58 @@
       "range": 568,
       "energyUse": 15.9,
       "acCharging": 11,
-      "battery": 81.4
+      "battery": 81.4,
+      "summary": "Firehjulsdrevet EV3 med stort batteri, varmepumpe og oppvarmede bakseter.",
+      "equipmentSource": "https://media.crystallize.com/bos-ecom-prod/26/8/11/5e201e51/2027-kia-norge-ev3_sv_kundeprisliste-september-10-09-2026.pdf",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "heated-steering",
+          "label": "Oppvarmet ratt",
+          "status": "standard"
+        },
+        {
+          "id": "rear-camera",
+          "label": "Ryggekamera",
+          "status": "standard"
+        },
+        {
+          "id": "smartphone-integration",
+          "label": "Apple CarPlay og Android Auto",
+          "status": "standard"
+        },
+        {
+          "id": "adaptive-cruise",
+          "label": "Adaptiv cruisekontroll",
+          "status": "standard"
+        },
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "standard"
+        },
+        {
+          "id": "electric-driver-seat",
+          "label": "Elektrisk førersete",
+          "status": "standard"
+        },
+        {
+          "id": "heated-rear-seats",
+          "label": "Oppvarmede bakseter",
+          "status": "standard"
+        },
+        {
+          "id": "wireless-charging",
+          "label": "Trådløs mobillading",
+          "status": "standard"
+        },
+        {
+          "id": "keyless",
+          "label": "Nøkkelfri tilgang",
+          "status": "standard"
+        }
+      ],
+      "deliveryContext": "Veiledende pris inkluderer frakt og levering sør for Nordland. Fra Nordland og nordover kan det komme frakttillegg."
     },
     {
       "id": "kia-ev3-gt-line-edition-long-range-awd",
@@ -6935,7 +7763,23 @@
       "range": 565,
       "energyUse": 16,
       "acCharging": 11,
-      "battery": 81.4
+      "battery": 81.4,
+      "summary": "Firehjulsdrevet EV3 med stort batteri og GT Line Edition-utstyr.",
+      "equipmentSource": "https://media.crystallize.com/bos-ecom-prod/26/8/11/5e201e51/2027-kia-norge-ev3_sv_kundeprisliste-september-10-09-2026.pdf",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "surround-camera",
+          "label": "360°-kamera",
+          "status": "standard"
+        },
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "standard"
+        }
+      ],
+      "deliveryContext": "Veiledende pris inkluderer frakt og levering sør for Nordland. Fra Nordland og nordover kan det komme frakttillegg."
     },
     {
       "id": "kia-ev3-gt-line-long-range-awd",
@@ -6961,7 +7805,44 @@
       "range": 562,
       "energyUse": 16.1,
       "acCharging": 11,
-      "battery": 81.4
+      "battery": 81.4,
+      "summary": "Firehjulsdrevet EV3 med blant annet ventilerte forseter og frontrutedisplay.",
+      "equipmentSource": "https://media.crystallize.com/bos-ecom-prod/26/8/11/5e201e51/2027-kia-norge-ev3_sv_kundeprisliste-september-10-09-2026.pdf",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "surround-camera",
+          "label": "360°-kamera",
+          "status": "standard"
+        },
+        {
+          "id": "ventilated-front-seats",
+          "label": "Ventilerte forseter",
+          "status": "standard"
+        },
+        {
+          "id": "head-up-display",
+          "label": "Frontrutedisplay",
+          "status": "standard"
+        },
+        {
+          "id": "electric-passenger-seat",
+          "label": "Elektrisk passasjersete",
+          "status": "standard"
+        },
+        {
+          "id": "sunroof",
+          "label": "Soltak",
+          "status": "extra",
+          "price": 13900
+        },
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "standard"
+        }
+      ],
+      "deliveryContext": "Veiledende pris inkluderer frakt og levering sør for Nordland. Fra Nordland og nordover kan det komme frakttillegg."
     },
     {
       "id": "kia-ev3-gt-awd",
@@ -6985,7 +7866,29 @@
       "tow": 1500,
       "power": 292,
       "acCharging": 11,
-      "battery": 81.4
+      "battery": 81.4,
+      "summary": "Sportsutgaven av EV3 med firehjulsdrift, 292 hk og egne 20-tommers felger.",
+      "equipmentSource": "https://media.crystallize.com/bos-ecom-prod/26/8/11/5e201e51/2027-kia-norge-ev3_sv_kundeprisliste-september-10-09-2026.pdf",
+      "equipmentChecked": "2026-12-22",
+      "equipment": [
+        {
+          "id": "gt-wheels",
+          "label": "20-tommers GT-felger",
+          "status": "standard"
+        },
+        {
+          "id": "sunroof",
+          "label": "Soltak",
+          "status": "extra",
+          "price": 13900
+        },
+        {
+          "id": "heat-pump",
+          "label": "Varmepumpe",
+          "status": "standard"
+        }
+      ],
+      "deliveryContext": "Veiledende pris inkluderer frakt og levering sør for Nordland. Fra Nordland og nordover kan det komme frakttillegg."
     },
     {
       "id": "kia-ev6-active-standard-range-rwd",

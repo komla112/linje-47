@@ -2,13 +2,33 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readCatalog } from '../build.mjs';
-import { buyerCatalogLink, buyerCriteria, buyerMatches, financingQuote, ownershipCost } from '../public/purchase.js';
+import { buyerCatalogLink, buyerCriteria, buyerMatches, campaignPreview, financingQuote, ownershipCost, priceWithAdditions, purchaseLoanLink, purchaseSelection } from '../public/purchase.js';
 import { renderPage } from '../src/site.mjs';
 
 const date='2026-12-14';
 const vehicle = (id,price,range,other={})=>({
   id,brand:'Test',model:id,trim:'Standard',price,fuel:'Elbil',drive:'Forhjulstrekk',
   availability:'Oppført for salg',verified:true,range,seats:5,boot:400,tow:1000,...other
+});
+
+test('the car and loan quote share verified option prices and preserve unknown costs',()=>{
+  const car = vehicle('testbil',347900,400,{equipment:[
+    {id:'feste',status:'extra',price:12625}, {id:'hjul',status:'extra'}, {id:'varme',status:'standard'}
+  ]});
+  const fields = new URLSearchParams('utstyr=feste&utstyr=feste&utstyr=hjul&utstyr=varme&utstyr=ukjent&tillegg=5000&levering=0');
+  const selected = purchaseSelection(car,fields);
+  assert.deepEqual(selected.equipment.map(item=>item.id),['feste']);
+  assert.equal(selected.delivery,0);
+  assert.equal(priceWithAdditions(car.price,selected),365525);
+  assert.equal(priceWithAdditions(null,selected),null);
+  assert.equal(purchaseSelection(car,new URLSearchParams('tillegg=-12&levering=1000001')).added,0);
+  const offer = {id:'rente',financePrice:350000,rate:4.99,afterRate:7.4,loanYears:5,months:36,minDeposit:20};
+  const preview = campaignPreview(offer,car.price,selected);
+  assert.equal(preview.price,367625);
+  assert.equal(preview.deposit,73525);
+  assert.equal(preview.quote.missingFees,true);
+  assert.deepEqual(preview.quote.phases.map(phase=>phase.months),[36,24]);
+  assert.equal(purchaseLoanLink(car,offer,selected),'/finansiering/?bil=testbil&tilbud=rente&utstyr=feste&tillegg=5000&levering=0');
 });
 
 test('buyer recommendations keep hard requirements and separate unknown values',()=>{

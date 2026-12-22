@@ -1,5 +1,6 @@
 import { articleHref, carHref, carOffers, carTitle, catalogFilters, dateLabel, listResults, marketPrice, measure, nok, pageSize, pct, priceStatus } from './core.js';
 import { specs } from './specs.js';
+import { campaignPreview, maxPurchaseAddition, priceWithAdditions, purchaseLoanLink, purchaseSelection } from './purchase.js';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const e = esc;
@@ -28,7 +29,7 @@ export const logo = (href = '/') => `<a class="brand" href="${href}" aria-label=
 export const external = (href, label) => `<a class="text-link" href="${e(href)}" target="_blank" rel="noopener noreferrer">${e(label)} ${icon('external',15)}</a>`;
 export const navItems = [['/biler/','Finn bil'],['/bilvelger/','Bilvelger'],['/eierkostnad/','Eierkostnad'],['/kampanjer/','Kampanjer'],['/nyheter/','Nyheter']];
 const mobileNav = [
-  {href:'/bilvelger/',label:'Finn bil',symbol:'search',matches:route=>route==='/' || route.startsWith('/bilvelger/') || route.startsWith('/biler/')},
+  {href:'/biler/',label:'Finn bil',symbol:'search',matches:route=>route==='/' || route.startsWith('/bilvelger/') || route.startsWith('/biler/')},
   {href:'/biler/?saved=1',label:'Lagrede',symbol:'heart',matches:()=>false},
   {href:'/sammenlign/',label:'Sammenlign',symbol:'compare',matches:route=>route.startsWith('/sammenlign/')},
   {href:'/eierkostnad/',label:'Kostnad',symbol:'tag',matches:route=>route.startsWith('/eierkostnad/') || route.startsWith('/finansiering/')}
@@ -149,21 +150,78 @@ export function specValue(car, spec) {
 function specGroups(car) {
   return [...new Set(specs.map(spec=>spec.group))].map(group=>`<div class="spec-group"><h3>${e(group)}</h3><dl class="spec-list">${specs.filter(spec=>spec.group===group).map(spec=>'<div><dt>'+e(spec.label)+'</dt><dd>'+e(specValue(car,spec))+'</dd></div>').join('')}</dl></div>`).join('');
 }
+function equipmentSection(car) {
+  const items = car.equipment || [];
+  const included = items.filter(item=>item.status==='standard');
+  const extra = items.filter(item=>item.status==='extra');
+  const unavailable = items.filter(item=>item.status==='unavailable');
+  const describe = item => `<span><strong>${e(item.label)}</strong>${item.detail?'<small>'+e(item.detail)+'</small>':''}</span>`;
+  const lists = [
+    included.length ? `<div><h3>Følger med</h3><ul class="equipment-list">${included.map(item=>'<li>'+icon('check',18)+describe(item)+'</li>').join('')}</ul></div>` : '',
+    extra.length ? `<div><h3>Kan legges til</h3><ul class="equipment-list">${extra.map(item=>{
+      if (item.price == null) return '<li>'+describe(item)+'<small>Pris hos forhandler</small></li>';
+      return `<li><label><input type="checkbox" form="car-purchase" name="utstyr" value="${e(item.id)}" disabled>${describe(item)}<strong class="equipment-price">+ ${nok(item.price)}</strong></label></li>`;
+    }).join('')}</ul></div>` : ''
+  ];
+  return `<section id="utstyr" class="vehicle-section" aria-labelledby="utstyr-tittel"><div class="section-heading"><div>
+    <h2 id="utstyr-tittel">Utstyr og tilvalg</h2><p>${items.length?'Utvalgte punkter for '+e(car.trim)+'.':'Sjekk standardutstyr og priser på tilvalg for denne varianten.'}</p></div></div>
+    ${items.length ? `<div class="equipment-grid">${lists.join('')}</div>${unavailable.length?'<p class="note">Ikke tilgjengelig i prislisten: '+unavailable.map(item=>e(item.label)).join(', ')+'.</p>':''}
+    <p class="note">${external(car.equipmentSource,'Se utstyrskilden')} · Kontrollert ${dateLabel(car.equipmentChecked)}</p>` :
+    `<div class="panel equipment-empty"><p>Vi har ingen bekreftet utstyrsliste for denne varianten ennå.</p>${external(car.maker,'Sjekk utstyr hos bilmerket')}</div>`}
+    ${extra.some(item=>item.price!=null) ? '<a class="text-link equipment-total-link" href="#din-pris">Se prisen med valgte tilvalg '+icon('arrow',16)+'</a>' : ''}</section>`;
+}
+
+export function purchaseSummary(car,price,offer,selection) {
+  const total = priceWithAdditions(price.value,selection);
+  const loan = campaignPreview(offer,price.value,selection);
+  const deliveryReference = car.deliveryContext && price.label!=='Kampanjepris' ? car.deliveryContext : '';
+  const rows = [
+    [price.label,nok(price.value)],
+    ...(selection.equipment.length ? [['Valgte tilvalg',nok(selection.extras)]] : []),
+    ...(selection.additional != null ? [['Andre tillegg',nok(selection.additional)]] : []),
+    ...(selection.delivery != null ? [['Ekstra levering',nok(selection.delivery)]] : [])
+  ];
+  return `<dl class="purchase-costs">${rows.map(([label,value])=>`<div><dt>${e(label)}</dt><dd>${value}</dd></div>`).join('')}</dl>
+    <div class="purchase-total"><span>${selection.added ? 'Anslått pris med tillegg' : 'Bilpris'}</span><strong>${total==null?'Pris avventes':nok(total)}</strong></div>
+    <p class="source-meta">${e(priceStatus(price))} · ${external(price.source,'Priskilde')} · ${dateLabel(price.checked)}</p>
+    <p class="note">${deliveryReference?e(deliveryReference):'Sjekk hva prisen dekker av levering og avgifter.'}${selection.added?' Bekreft samlet pris, avgifter og kombinasjon av tilvalg hos forhandleren.':''}</p>
+    ${loan ? `<div class="purchase-loan"><p><strong>${pct(offer.rate)} nominell kampanjerente</strong> · Til ${dateLabel(offer.end)}</p>
+      <dl class="purchase-costs">${loan.price!==total?`<div><dt>Bilpris med kampanjelån</dt><dd>${nok(loan.price)}</dd></div>`:''}<div><dt>Første ${loan.quote.phases[0].months} mnd.</dt><dd>${nok(loan.quote.phases[0].amount)}/mnd.</dd></div>
+      ${loan.quote.phases[1]?`<div><dt>Deretter i ${loan.quote.phases[1].months} mnd.</dt><dd>${nok(loan.quote.phases[1].amount)}/mnd.</dd></div>`:''}
+      <div><dt>${loan.quote.missingFees?'Sum med kjente gebyrer':'Totalt med lån'}</dt><dd>${nok(loan.quote.total)}</dd></div></dl>
+      <p class="source-meta">Regneeksempel med ${nok(loan.deposit)} i egenkapital. Renten kan endres. ${loan.quote.missingFees?'Gebyrer mangler. ':''}${offer.financePrice==null?'Bruker oppført bilpris. ':''}${selection.added?'Forutsetter at tilleggene kan finansieres i kampanjen.':''}</p></div>` : ''}
+    <a class="button dark purchase-cta" href="${e(purchaseLoanLink(car,offer,selection))}">${offer?'Sammenlign lån':'Beregn lån'} ${icon('arrow',17)}</a>`;
+}
+
 export function carDetail(car,data) {
   const price = marketPrice(car,data.offers);
   const offers = carOffers(data,car.id);
+  const rate = offers.find(offer=>offer.kind==='Rente' && offer.verified) || offers.find(offer=>offer.kind==='Rente');
   const alternatives = data.cars.filter(c=>c.model===car.model && c.brand===car.brand && c.id!==car.id);
-  return `<section class="wrap page-head">${breadcrumb(['/biler/','Finn bil'],[null,carTitle(car)])}
-   <div class="detail-grid${car.image?'':' detail-no-media'}">${car.image?'<figure class="detail-media">'+carImage(car,'cover',true)+(car.imageSource ? '<figcaption>'+external(car.imageSource,'Bildekilde')+'</figcaption>' : '')+'</figure>':''}
-   <div class="detail-info"><p class="eyebrow">${e(car.brand.toUpperCase())} · ${e(car.fuel)}</p><h1>${e(carTitle(car))}</h1><p class="detail-trim">${e(car.trim)}</p><p class="detail-price">${price.value == null ? 'Pris avventes' : e(nok(price.value))}</p><p>${e(price.label)} · ${e(car.availability)}</p>
-   <div class="detail-actions"><a class="button dark" href="${e(car.maker)}" target="_blank" rel="noopener noreferrer">Se hos bilmerket ${icon('external',16)}</a><button class="button light" type="button" data-compare="${car.id}" aria-pressed="false">${icon('compare',17)} Sammenlign</button>${price.value != null ? '<a class="button light" href="/finansiering/?bil='+car.id+'">Beregn lån</a>' : ''}<button class="icon-button light" type="button" data-fav="${car.id}" aria-label="Lagre som favoritt" aria-pressed="false">${icon('heart')}</button></div>
-   <p class="source-meta">${e(priceStatus(price))} · Siste kildekontroll ${dateLabel(price.checked)} · ${external(price.source,'Priskilde')}</p>
-   <a class="text-link detail-cost-link" href="/eierkostnad/?biler=${car.id}">Beregn kostnaden ved å eie bilen ${icon('arrow',16)}</a>
-   ${car.note ? '<p class="note">'+e(car.note)+'</p>' : ''}</div></div></section>
-   <section class="wrap section"><div class="section-heading"><div><h2>Spesifikasjoner</h2><p>Tallene gjelder ${e(car.trim)}. ${external(car.specSource || car.source,'Teknisk kilde')}${car.serviceSource?' · '+external(car.serviceSource,'Servicekilde'):''}</p></div></div><div class="spec-groups">${specGroups(car)}</div></section>
-   <section class="wrap section"><div class="section-heading"><div><h2>Kampanjer og finansiering</h2><p>${offers.length ? 'Bekreft vilkår og tilgjengelighet hos forhandleren.' : 'Ingen aktive kampanjer er registrert for denne varianten.'}</p></div>${price.value != null ? '<a class="button light" href="/finansiering/?bil='+car.id+'">Beregn billån</a>' : ''}</div>
-   ${offers.length ? '<div class="offer-list">'+offers.map(offer=>offerCard(offer,car)).join('')+'</div>' : ''}</section>
-   ${alternatives.length ? '<section class="wrap section"><div class="section-heading"><h2>Andre utgaver</h2></div><div class="cards">'+alternatives.map(c=>carCard(c,data)).join('')+'</div></section>' : ''}`;
+  const quickFacts = [[car.range,'km','Rekkevidde (WLTP)'],[car.boot,'l','Bagasjerom'],[car.tow,'kg','Tilhengervekt med brems'],[car.seats,'','Seter']];
+  return `<div class="wrap vehicle-page">${breadcrumb(['/biler/','Finn bil'],[null,carTitle(car)])}
+   <div class="vehicle-layout"><section class="vehicle-intro detail-info">
+    <p class="eyebrow">${e(car.fuel)} · ${e(car.availability)}</p><h1>${e(carTitle(car))}</h1><p class="detail-trim">${e(car.trim)}</p>
+    ${car.summary?'<p class="vehicle-description">'+e(car.summary)+'</p>':''}
+    ${car.image?'<figure class="detail-media">'+carImage(car,'cover',true)+(car.imageSource?'<figcaption>'+external(car.imageSource,'Bildekilde')+'</figcaption>':'')+'</figure>':''}
+    <dl class="vehicle-facts">${quickFacts.filter(([value])=>value!=null).map(([value,unit,label])=>`<div><dt>${label}</dt><dd>${unit?measure(value,unit):value}</dd></div>`).join('')}</dl>
+    <div class="detail-actions"><a class="button light" href="#utstyr">Se utstyr</a><button class="button light" type="button" data-compare="${car.id}" aria-pressed="false">${icon('compare',17)} Sammenlign</button><button class="icon-button light" type="button" data-fav="${car.id}" aria-label="Lagre som favoritt" aria-pressed="false">${icon('heart')}</button></div>
+    <nav class="vehicle-links" aria-label="På denne bilsiden"><a href="#kampanjevilkar">Kampanjevilkår</a><a href="#spesifikasjoner">Spesifikasjoner</a>${alternatives.length?'<a href="#andre-utgaver">Andre utgaver</a>':''}</nav>
+   </section>
+   <aside class="panel purchase-box" id="din-pris" aria-labelledby="purchase-title"><h2 id="purchase-title">Pris og finansiering</h2>
+    <div id="purchase-summary" aria-live="polite">${purchaseSummary(car,price,rate,purchaseSelection(car,new URLSearchParams()))}</div>
+    <form id="car-purchase"><details><summary>Legg inn egne tillegg</summary><div class="loan-fields">
+     <label>Andre tillegg (kr)<input type="number" inputmode="numeric" min="0" max="${maxPurchaseAddition}" name="tillegg" placeholder="F.eks. vinterhjul" disabled></label>
+     <label>Ekstra levering (kr)<input type="number" inputmode="numeric" min="0" max="${maxPurchaseAddition}" name="levering" placeholder="Beløp fra forhandler" disabled></label>
+     </div><p class="note" id="purchase-input-hint" hidden>Skriv et helt beløp mellom 0 og ${nok(maxPurchaseAddition)}.</p></details></form>
+   </aside>
+   <div class="vehicle-sections">${equipmentSection(car)}
+    <section id="kampanjevilkar" class="vehicle-section"><div class="section-heading"><div><h2>Kampanjevilkår</h2><p>${offers.length?'Sjekk hvilke tilbud som kan kombineres.':'Ingen aktive kampanjer er registrert for denne varianten.'}</p></div></div>
+    ${offers.length ? '<div class="offer-list">'+offers.map(offer=>offerCard(offer,car)).join('')+'</div>' : ''}</section>
+    <section id="spesifikasjoner" class="vehicle-section"><div class="section-heading"><div><h2>Spesifikasjoner</h2><p>Tall for ${e(car.trim)}. ${external(car.specSource || car.source,'Teknisk kilde')}${car.serviceSource?' · '+external(car.serviceSource,'Servicekilde'):''}</p></div></div><div class="spec-groups">${specGroups(car)}</div></section>
+    <div class="vehicle-more"><a class="text-link" href="/eierkostnad/?biler=${car.id}">Beregn eierkostnad ${icon('arrow',16)}</a>${external(car.maker,'Se hos bilmerket')}${car.note?'<p class="note">'+e(car.note)+'</p>':''}</div>
+   </div></div>
+   ${alternatives.length?'<section id="andre-utgaver" class="section"><div class="section-heading"><h2>Andre utgaver</h2><a class="button light" href="/sammenlign/?biler='+[car,...alternatives.slice(0,2)].map(item=>item.id).join(',')+'">Sammenlign utgaver</a></div><div class="cards">'+alternatives.map(c=>carCard(c,data)).join('')+'</div></section>':''}</div>`;
 }
 export function offerCard(offer,car) {
   const rate = offer.kind === 'Rente';
@@ -235,17 +293,20 @@ export function finance() {
  ${numberField('monthlyFee','Termingebyr (kr/mnd.)','',0,5000)}</div>
  <label class="check-label finance-toggle"><input name="setupFinanced" type="checkbox"> Legg etableringsgebyret inn i det ordinære lånet</label></details>
  <label class="check-label finance-toggle"><input name="intro" type="checkbox"> Sammenlign med kampanjelån</label>
- <fieldset id="loan-intro" hidden disabled><legend>Vilkår for kampanjelånet</legend><div class="loan-fields">
+ <fieldset id="loan-intro" hidden disabled><legend>Vilkår for kampanjelånet</legend>
+ <label class="check-label finance-toggle comparable-terms"><input name="matched" type="checkbox" aria-controls="separate-loan-terms"> Samme egenkapital og løpetid for begge lån</label>
+ <fieldset id="separate-loan-terms"><legend>Egne tall for kampanjen</legend><div class="loan-fields">
+ ${numberField('financeDeposit','Egenkapital (kr)','',0,25000000)}
+ ${numberField('financeYears','Løpetid for kampanjen (år)','',1,15)}</div></fieldset>
+ <div class="loan-fields">
  ${numberField('financePrice','Bilpris på kampanjelånet (kr)',350000,1,25000000)}
- ${numberField('financeDeposit','Egenkapital for kampanjen (kr)','',0,25000000)}
- ${numberField('financeYears','Løpetid for kampanjen (år)','',1,15)}
  ${numberField('introRate','Nominell kampanjerente (%)',1.99,0,40,'0.01')}
  ${numberField('introMonths','Måneder med kampanjerente',36,1,120)}
  ${numberField('afterRate','Nominell rente etterpå (%)',7.5,0,40,'0.01')}
  ${numberField('financeSetup','Etableringsgebyr for kampanjen (kr)','',0,50000)}
  ${numberField('financeFee','Termingebyr for kampanjen (kr/mnd.)','',0,5000)}</div>
  <label class="check-label finance-toggle"><input name="financeSetupFinanced" type="checkbox"> Legg kampanjens etableringsgebyr inn i lånet</label>
- <p class="source-meta">Tom egenkapital og løpetid bruker tallene fra ordinært lån.</p></fieldset>
+ <p class="source-meta" id="offer-term-note">Sjekk hvilke løpetider kampanjen gjelder for.</p></fieldset>
  <p class="source-meta">Startverdien 7,5 % er et regneeksempel. Fyll inn 0 bare når tilbudet oppgir at gebyret er 0 kr.</p>
  <a class="text-link loan-result-link" href="#loan-results">Se beregningen ${icon('arrow',16)}</a></form>
  <div><div id="loan-results" class="loan-results" tabindex="-1" aria-live="polite"></div><p class="note">Vi regner på annuitetslån med uendret rente i hver periode. Bankens effektive rente gjelder vilkårene i bankens eget låneeksempel.</p></div></section>`;

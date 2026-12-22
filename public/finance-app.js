@@ -1,5 +1,5 @@
 import { carHref, carOffers, carTitle, dateLabel, marketPrice, nok, pct, priceStatus } from './core.js';
-import { financingQuote } from './purchase.js';
+import { financingQuote, priceWithAdditions, purchaseSelection } from './purchase.js';
 import { esc } from './view.js';
 
 const ordinaryFields = ['price','deposit','years','market','setup','monthlyFee'];
@@ -16,7 +16,7 @@ function paymentCard(title,quote,terms) {
     ['Egenkapital',terms.deposit],
     ['Lånebeløp',quote.principal],
     ['Renter og oppgitte gebyrer',quote.expense],
-    [quote.missingFees?'Sum med oppgitte gebyrer':'Totalt inkl. egenkapital',quote.total]
+    [quote.missingFees?'Sum med kjente gebyrer':'Totalt inkl. egenkapital',quote.total]
   ];
   return `<article class="panel"><h2>${title}</h2>${first ? `<p class="monthly">${nok(first.amount)}</p>
     <p class="source-meta">per måned i ${first.months} mnd. ved ${pct(first.rate)} nominell rente</p>` : '<p class="monthly">Kontantkjøp</p>'}
@@ -32,18 +32,23 @@ export function bindFinance(data,byId,params) {
   const value = name => field(name).value===''?null:field(name).valueAsNumber;
   const valid = names => names.every(name=>field(name).validity.valid);
   const intro = document.getElementById('loan-intro');
+  const separateTerms = document.getElementById('separate-loan-terms');
   const output = document.getElementById('loan-results');
   const car = byId.get(params.get('bil'));
   const requestedOffer = params.get('tilbud');
   const available = car ? carOffers(data,car.id).filter(offer=>offer.kind==='Rente') : [];
-  const offer = requestedOffer ? available.find(item=>item.id===requestedOffer) : available[0];
+  const offer = requestedOffer ? available.find(item=>item.id===requestedOffer) : available.find(item=>item.verified) || available[0];
+  const selection = car ? purchaseSelection(car,params) : null;
+  let basePrice;
 
   if (car || requestedOffer) {
     const context=[];
     if (car) {
       const price = marketPrice(car,data.offers);
-      field('price').value = field('financePrice').value = price.value ?? '';
+      basePrice = price.value;
+      field('price').value = field('financePrice').value = priceWithAdditions(basePrice,selection) ?? '';
       context.push(`<a class="text-link" href="${carHref(car.id)}">${esc(carTitle(car))} · ${esc(car.trim)}</a>`,esc(priceStatus(price)));
+      if (selection.added) context.push('Prisen inkluderer '+nok(selection.added)+' fra valgte tilvalg, andre tillegg og eventuell ekstra levering. Bekreft at beløpene kan inngå i finansieringen.');
     }
     if (offer) {
       context.push(`<a class="text-link" href="${esc(offer.source)}" target="_blank" rel="noopener noreferrer">Se tilbudet</a>
@@ -56,21 +61,25 @@ export function bindFinance(data,byId,params) {
 
   if (offer) {
     field('intro').checked=true;
-    const price=offer.financePrice??value('price');
+    field('matched').checked=true;
+    const price=priceWithAdditions(offer.financePrice??basePrice,selection);
     field('financePrice').value=price??'';
-    field('financeYears').value=offer.loanYears;
-    field('financeDeposit').value=price==null?'':Math.max(value('deposit'),Math.ceil(price*offer.minDeposit/100));
+    field('years').value=field('financeYears').value=offer.loanYears;
+    if (price!=null) field('deposit').value=field('financeDeposit').value=Math.min(price,Math.max(value('deposit'),Math.ceil(price*offer.minDeposit/100)));
     field('introRate').value=offer.rate;
     field('afterRate').value=offer.afterRate;
     field('introMonths').value=offer.months;
     field('financeSetup').value=offer.setup??'';
     field('financeFee').value=offer.monthlyFee??'';
     field('financeSetupFinanced').checked=offer.setupFinanced===true;
+    document.getElementById('offer-term-note').textContent='Tilbudet er registrert med '+offer.loanYears+' års løpetid. Sjekk med forhandleren ved andre løpetider.';
   }
 
   function result() {
     const useIntro=field('intro').checked;
     intro.hidden=intro.disabled=!useIntro;
+    const matched=field('matched').checked;
+    separateTerms.hidden=separateTerms.disabled=matched;
     const standard={
       price:value('price'),deposit:value('deposit'),years:value('years'),rate:value('market'),
       setup:value('setup'),monthlyFee:value('monthlyFee'),setupFinanced:field('setupFinanced').checked
@@ -86,12 +95,13 @@ export function bindFinance(data,byId,params) {
     }
 
     const campaign={
-      price:value('financePrice'),deposit:value('financeDeposit')??standard.deposit,
-      years:value('financeYears')??standard.years,rate:value('afterRate'),introRate:value('introRate'),
+      price:value('financePrice'),deposit:matched?standard.deposit:value('financeDeposit')??standard.deposit,
+      years:matched?standard.years:value('financeYears')??standard.years,rate:value('afterRate'),introRate:value('introRate'),
       introMonths:value('introMonths'),setup:value('financeSetup'),monthlyFee:value('financeFee'),
       setupFinanced:field('financeSetupFinanced').checked
     };
-    const promotion=valid(campaignFields)?financingQuote(campaign,{minDeposit:offer?.minDeposit??0,requiresLoan:true}):{};
+    const sharedTermsValid=!matched || valid(['years','deposit']);
+    const promotion=sharedTermsValid && valid(campaignFields)?financingQuote(campaign,{minDeposit:offer?.minDeposit??0,requiresLoan:true}):{};
     output.insertAdjacentHTML('beforeend',paymentCard('Kampanjelån',promotion,campaign));
     if (market.total==null || promotion.total==null) return;
     if (market.missingFees || promotion.missingFees) {

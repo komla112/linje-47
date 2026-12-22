@@ -7,6 +7,7 @@ export const drives = ['Forhjulstrekk', 'Bakhjulsdrift', 'Firehjulstrekk'];
 export const articleCategories = ['Kampanjer', 'Nye biler', 'Kjøpsråd', 'Marked'];
 export const offerTypes = ['Rente', 'Pris', 'Utstyr'];
 export const priceTypes = ['Veiledende pris', 'Oppgitt pris', 'Kampanjepris', 'Konfiguratorpris'];
+export const equipmentStatuses = ['standard','extra','unavailable'];
 
 export function safeURL(value) {
   try {
@@ -56,6 +57,19 @@ export function validateCatalog(data, hasMedia) {
     say(optional(car.servicePlan,value=>['Fast intervall','Etter serviceindikator','Etter vedlikeholdsplan'].includes(value)), 'velg serviceplan.');
     say(media(car.image) && optional(car.imageSource, safeURL), 'velg et bilde som finnes i mediebiblioteket, og bruk HTTPS i bildekilden.');
     say(optional(car.note, value => line(value, 2000)), 'merknaden er for lang.');
+    say(optional(car.summary, value => line(value, 400)), 'modellomtalen er for lang.');
+    say(optional(car.deliveryContext, value => line(value, 240)), 'leveringsopplysningen er for lang.');
+    say(optional(car.equipmentSource,safeURL) && optional(car.equipmentChecked,validDate), 'oppgi gyldig utstyrskilde og kontrolldato.');
+    if (car.equipment != null) {
+      const ids = new Set();
+      say(safeURL(car.equipmentSource) && validDate(car.equipmentChecked), 'utstyrsdata krever kilde og kontrolldato.');
+      say(Array.isArray(car.equipment) && car.equipment.length > 0 && car.equipment.length <= 70 && car.equipment.every(item => {
+        if (!item || !line(item.id,80) || !idPattern.test(item.id) || ids.has(item.id)) return false;
+        ids.add(item.id);
+        return line(item.label) && equipmentStatuses.includes(item.status) && optional(item.detail,value=>line(value,300))
+          && (item.price==null || item.status==='extra' && Number.isInteger(item.price) && num(item.price,0,1000000));
+      }), 'ugyldig eller duplisert utstyr.');
+    }
   }
   for (const offer of data.offers) {
     const say = (ok,msg) => check(ok, offer.id + ' · ' + msg);

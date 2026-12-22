@@ -1,8 +1,9 @@
-import { carHref, carTitle, catalogFilters, comparisonLimit, dateLabel, findCars, isActive, listResults, marketPrice, nok, pageSize, pct, priceStatus } from './core.js';
-import { articleCard, campaignList, carCard, carDetail, carImage, esc, icon, publishedArticles, resultCount, resultDescription, specValue } from './view.js';
+import { carHref, carOffers, carTitle, catalogFilters, comparisonLimit, dateLabel, findCars, isActive, listResults, marketPrice, nok, pageSize, pct, priceStatus } from './core.js';
+import { articleCard, campaignList, carCard, carDetail, carImage, esc, icon, purchaseSummary, publishedArticles, resultCount, resultDescription, specValue } from './view.js';
 import { specs } from './specs.js';
 import { bindPurchase } from './purchase-app.js';
 import { bindFinance } from './finance-app.js';
+import { purchaseSelection } from './purchase.js';
 
 const $ = (selector, parent = document) => parent.querySelector(selector);
 const all = (selector, parent = document) => [...parent.querySelectorAll(selector)];
@@ -65,7 +66,7 @@ function bind(data) {
       const mobileDock = $('.mobile-dock');
       const savedOnly = $('#filters')?.elements.saved.checked;
       mobileDock.querySelector('[aria-current]')?.removeAttribute('aria-current');
-      mobileDock.querySelector(savedOnly?'a[href="/biler/?saved=1"]':'a[href="/bilvelger/"]')?.setAttribute('aria-current','page');
+      mobileDock.querySelector(savedOnly?'a[href="/biler/?saved=1"]':'a[href="/biler/"]')?.setAttribute('aria-current','page');
     }
     const favCount = $('#fav-count');
     favCount.hidden = !favorites.length;
@@ -116,7 +117,42 @@ function bind(data) {
   if (homeGrid) homeGrid.innerHTML = listResults(data,{}).cars.slice(0,3).map(car=>carCard(car,data,true)).join('');
 
   const vehicle = route.match(/^\/biler\/([a-z0-9-]+)\/$/)?.[1];
-  if (vehicle && byId.has(vehicle)) $('#hovedinnhold').innerHTML = carDetail(byId.get(vehicle),data);
+  if (vehicle && byId.has(vehicle)) {
+    const car = byId.get(vehicle);
+    $('#hovedinnhold').innerHTML = carDetail(car,data);
+    const purchaseForm = $('#car-purchase');
+    const selection = purchaseSelection(car,params);
+    const price = marketPrice(car,data.offers);
+    const rates = carOffers(data,car.id).filter(offer=>offer.kind==='Rente');
+    const rate = rates.find(offer=>offer.verified) || rates[0];
+    for (const input of purchaseForm.elements) {
+      if (input.tagName!=='INPUT') continue;
+      input.disabled = false;
+      if (input.type==='checkbox') input.checked = selection.equipment.some(item=>item.id===input.value);
+    }
+    purchaseForm.elements.tillegg.value = selection.additional??'';
+    purchaseForm.elements.levering.value = selection.delivery??'';
+    purchaseForm.querySelector('details').open = selection.additional!=null || selection.delivery!=null;
+
+    function renderPurchase() {
+      const current = purchaseSelection(car,new FormData(purchaseForm));
+      $('#purchase-summary').innerHTML = purchaseSummary(car,price,rate,current);
+      const url = new URL(location.href);
+      for (const name of ['utstyr','tillegg','levering']) url.searchParams.delete(name);
+      for (const item of current.equipment) url.searchParams.append('utstyr',item.id);
+      if (current.additional!=null) url.searchParams.set('tillegg',current.additional);
+      if (current.delivery!=null) url.searchParams.set('levering',current.delivery);
+      if (url.href!==location.href) replaceURL(url);
+    }
+    purchaseForm.addEventListener('submit',event=>event.preventDefault());
+    document.addEventListener('input',event=>{
+      if (event.target.form!==purchaseForm) return;
+      const invalid = !purchaseForm.checkValidity();
+      $('#purchase-input-hint').hidden = !invalid;
+      if (!invalid) renderPurchase();
+    });
+    renderPurchase();
+  }
 
   const form = $('#filters');
   if (form) {
@@ -272,8 +308,17 @@ function bind(data) {
         return rows ? '<tr class="table-group"><th scope="colgroup" colspan="'+(chosen.length+1)+'">'+e(group)+'</th></tr>'+rows : '';
       }).join('');
       const prices=new Map(chosen.map(car=>[car.id,marketPrice(car,data.offers)]));
+      const equipment = new Map(chosen.flatMap(car=>(car.equipment||[]).map(item=>[item.id,item.label])));
+      const equipmentRows = [...equipment].map(([id,label])=>row(label,car=>{
+        const item = car.equipment?.find(entry=>entry.id===id);
+        if (!item) return 'Ikke kartlagt';
+        if (item.status==='standard') return 'Inkludert';
+        if (item.status==='unavailable') return 'Ikke tilgjengelig';
+        return item.price==null?'Tilvalg · pris hos forhandler':'Tilvalg · '+nok(item.price);
+      })).join('');
+      const equipmentSection = equipmentRows?'<tr class="table-group"><th scope="colgroup" colspan="'+(chosen.length+1)+'">Utstyr</th></tr>'+equipmentRows:'';
       table.innerHTML = (chosen.length===3?'<p class="compare-hint">Sveip i tabellen for å se alle tre bilene.</p>':'')+
-        '<div class="compare-scroll" data-cars="'+chosen.length+'" tabindex="0" role="region" aria-label="Rullbar sammenligning"><table><caption class="visually-hidden">Spesifikasjoner for valgte varianter</caption><thead><tr><th scope="col">Bilvariant</th>'+header+'</tr></thead><tbody>'+row('Pris',c=>nok(prices.get(c.id).value))+row('Pristype',c=>prices.get(c.id).label)+row('Prisstatus',c=>priceStatus(prices.get(c.id)))+row('Siste kildekontroll',c=>dateLabel(prices.get(c.id).checked))+row('Kampanjerente (nominell)',rates)+row('Aktive kampanjer',c=>data.offers.filter(o=>o.car===c.id&&isActive(o)).length)+sections+'</tbody></table></div>';
+        '<div class="compare-scroll" data-cars="'+chosen.length+'" tabindex="0" role="region" aria-label="Rullbar sammenligning"><table><caption class="visually-hidden">Pris, utstyr og spesifikasjoner for valgte varianter</caption><thead><tr><th scope="col">Bilvariant</th>'+header+'</tr></thead><tbody>'+row('Pris',c=>nok(prices.get(c.id).value))+row('Pristype',c=>prices.get(c.id).label)+row('Prisstatus',c=>priceStatus(prices.get(c.id)))+row('Siste kildekontroll',c=>dateLabel(prices.get(c.id).checked))+row('Kampanjerente (nominell)',rates)+row('Aktive kampanjer',c=>data.offers.filter(o=>o.car===c.id&&isActive(o)).length)+equipmentSection+sections+'</tbody></table></div>';
     };
     compareRender();
   }
