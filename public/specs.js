@@ -1,0 +1,22 @@
+export const specs = [
+  { key: 'fuel', label: 'Drivstoff', unit: null, type: 'string', group: 'Generelt' },
+  { key: 'body', label: 'Biltype', unit: null, type: 'string', group: 'Generelt' },
+  { key: 'drive', label: 'Drivhjul', unit: null, type: 'string', group: 'Generelt' },
+  { key: 'seats', label: 'Seter', unit: 'seter', type: 'number', group: 'Generelt' },
+  { key: 'range', label: 'Elektrisk rekkevidde (WLTP)', unit: 'km', type: 'number', group: 'Rekkevidde og lading' },
+  { key: 'battery', label: 'Batterikapasitet', unit: 'kWh', type: 'number', group: 'Rekkevidde og lading' },
+  { key: 'batteryBasis', label: 'Måling av batterikapasitet', unit: null, type: 'string', group: 'Rekkevidde og lading' },
+  { key: 'charging', label: 'Maks hurtiglading (DC)', unit: 'kW', type: 'number', group: 'Rekkevidde og lading' },
+  { key: 'chargeMinutes', label: 'Hurtiglading 10–80 %', unit: 'min', type: 'number', group: 'Rekkevidde og lading' },
+  { key: 'acCharging', label: 'Maks hjemmelading (AC)', unit: 'kW', type: 'number', group: 'Rekkevidde og lading' },
+  { key: 'energyUse', label: 'Strømforbruk (WLTP)', unit: 'kWh/100 km', type: 'number', group: 'Rekkevidde og lading' },
+  { key: 'fuelUse', label: 'Drivstofforbruk (WLTP)', unit: 'l/100 km', type: 'number', group: 'Rekkevidde og lading' },
+  { key: 'boot', label: 'Bagasjerom bak', unit: 'l', type: 'number', group: 'Plass og kapasitet' },
+  { key: 'tow', label: 'Tilhengervekt med brems', unit: 'kg', type: 'number', group: 'Plass og kapasitet' },
+  { key: 'power', label: 'Motoreffekt', unit: 'hk', type: 'number', group: 'Ytelse, garanti og service' },
+  { key: 'warrantyYears', label: 'Bilgaranti', unit: 'år', type: 'number', group: 'Ytelse, garanti og service' },
+  { key: 'warrantyKm', label: 'Kilometergrense for bilgaranti', unit: 'km', type: 'number', group: 'Ytelse, garanti og service' },
+  { key: 'servicePlan', label: 'Serviceplan', unit: null, type: 'string', group: 'Ytelse, garanti og service' },
+  { key: 'serviceMonths', label: 'Serviceintervall (tid)', unit: 'mnd.', type: 'number', group: 'Ytelse, garanti og service' },
+  { key: 'serviceKm', label: 'Serviceintervall (kjørelengde)', unit: 'km', type: 'number', group: 'Ytelse, garanti og service' }
+];

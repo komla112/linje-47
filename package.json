@@ -1,0 +1,25 @@
+{
+  "name": "bilkjopsguide",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node server.mjs",
+    "test": "node --test",
+    "catalog:review": "node scripts/catalog-review.mjs",
+    "cloudflare:assets": "node scripts/cloudflare-assets.mjs",
+    "cloudflare:check": "npm run cloudflare:assets && wrangler deploy --dry-run",
+    "cloudflare:deploy:public": "npm run cloudflare:assets && wrangler deploy --env public",
+    "cloudflare:smoke": "node scripts/check-release.mjs",
+    "cloudflare:local": "npm run cloudflare:assets && wrangler d1 migrations apply DB --local && wrangler dev --local",
+    "cloudflare:deploy": "node scripts/check-cloudflare-config.mjs && npm run cloudflare:assets && wrangler d1 migrations apply DB --remote --env \"\" && wrangler deploy --env \"\"",
+    "cloudflare:deploy:staging": "node scripts/check-cloudflare-config.mjs staging && npm run cloudflare:assets && wrangler d1 migrations apply DB --remote --env staging && wrangler deploy --env staging"
+  },
+  "devDependencies": {
+    "wrangler": "4.107.1"
+  }
+}

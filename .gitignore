@@ -1,0 +1,12 @@
+.DS_Store
+dist/
+.draft.json
+.dist-*
+node_modules/
+.cloudflare-assets/
+.wrangler/
+.dev.vars*
+.env*
+.openai/
+public/media/car-*.webp
+public/media/opplastet-*
