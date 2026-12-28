@@ -91,7 +91,7 @@ async function admin(req,res,path) {
     if (path==='/studio/api/draft') {
       await writeJson(draftPath,data);
     } else {
-      const updated = {...data,updated:today()};
+      const updated = {...data,updated:today(),publishedAt:new Date().toISOString()};
       const stage = join(root,'.dist-'+randomUUID());
       try {
         await createBuild(updated,stage);

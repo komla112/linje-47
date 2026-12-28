@@ -1,30 +1,87 @@
 export const carsPath = '/biler/';
 export const comparisonLimit = 3;
 export const pageSize = 12;
-export const nok = value => value == null ? '–' : new Intl.NumberFormat('nb-NO', { maximumFractionDigits: 0 }).format(value) + ' kr';
-export const decimal = value => value == null ? '–' : new Intl.NumberFormat('nb-NO', { maximumFractionDigits: 2 }).format(value);
+export const catalogHighlights = {
+  price:'Pris',range:'Rekkevidde (WLTP)',winter:'Målt vinterrekkevidde',charge:'Ladetid 10–80 %',
+  boot:'Bagasjerom',tow:'Tilhengervekt',seats:'Seter'
+};
+const kroner = new Intl.NumberFormat('nb-NO', { maximumFractionDigits: 0 });
+const numbers = new Intl.NumberFormat('nb-NO', { maximumFractionDigits: 2 });
+const dates = new Intl.DateTimeFormat('nb-NO', { dateStyle: 'long', timeZone: 'UTC' });
+const osloDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Oslo', year: 'numeric', month: '2-digit', day: '2-digit' });
+export const nok = value => value == null ? '–' : kroner.format(value) + ' kr';
+export const decimal = value => value == null ? '–' : numbers.format(value);
 export const pct = value => value == null ? '–' : decimal(value) + ' %';
 export const measure = (value, unit) => value == null ? '–' : decimal(value) + ' ' + unit;
-export const dateLabel = value => new Intl.DateTimeFormat('nb-NO', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(value + 'T12:00:00Z'));
-export const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Oslo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+export const dateLabel = value => dates.format(new Date(value + 'T12:00:00Z'));
+export const today = () => osloDay.format(new Date());
 export const carTitle = car => car.model.toLowerCase().startsWith(car.brand.toLowerCase()) || car.model === 'S5 EV' ? car.model.replace(/^S5 EV$/, 'MGS5 EV') : car.brand + ' ' + car.model;
 export const carHref = id => carsPath + id + '/';
 export const articleHref = id => '/nyheter/' + id + '/';
 export const isActive = (offer, date = today()) => offer.archived!==true && offer.start<=date && date<=offer.end;
-export const carOffers = (data, id, date) => data.offers.filter(offer => offer.car === id && isActive(offer, date));
+const offerIndex = new WeakMap();
+function activeByCar(offers, date) {
+  const cached = offerIndex.get(offers);
+  if (cached?.date === date) return cached.groups;
+  const groups = new Map();
+  for (const offer of offers) {
+    if (!isActive(offer,date)) continue;
+    if (!groups.has(offer.car)) groups.set(offer.car,[]);
+    groups.get(offer.car).push(offer);
+  }
+  offerIndex.set(offers,{date,groups});
+  return groups;
+}
+export const carOffers = (data, id, date = today()) => activeByCar(data.offers,date).get(id) ?? [];
 export const normalize = value => String(value).toLowerCase().normalize('NFKD').replace(/\p{Diacritic}/gu, '').replaceAll('ø','o').replaceAll('æ','ae');
 export const searchKey = value => normalize(value).replace(/[^\p{L}\p{N}]+/gu,'');
 export const unique = values => [...new Set(values)].sort((a, b) => a.localeCompare(b, 'nb'));
 
+export function garageClearance(car, { length, width }) {
+  const remaining = (space, dimension) => Number.isFinite(space) && space>0 && Number.isFinite(dimension)
+    ? (Math.round(space*10)-dimension)/10 : null;
+  return { length:remaining(length,car.lengthMm), width:remaining(width,car.mirrorWidthMm) };
+}
+
+export function priceEvidence(item, date = today()) {
+  const age = (Date.parse(date) - Date.parse(item.checked)) / 86400000;
+  const verified = item.verified === true && age >= 0 && age <= 30;
+  return {checked:item.checked,source:item.source,verified,stale:item.verified === true && age > 30};
+}
+
 export function marketPrice(car, offers, date = today()) {
-  const offer = offers.find(item => item.car === car.id && item.kind === 'Pris' && isActive(item, date));
-  if (offer) return { value: offer.price, label: 'Kampanjepris', checked: offer.checked, source: offer.source, verified: offer.verified===true };
-  if (car.priceUntil && car.priceUntil < date) return { value: null, label: 'Ny pris avventes', checked: car.checked, source: car.source, verified: false };
-  return { value: car.price, label: car.priceType, checked: car.checked, source: car.source, verified: car.verified===true };
+  const offer = activeByCar(offers,date).get(car.id)?.find(item => item.kind === 'Pris');
+  if (offer) return { value: offer.price, label: 'Kampanjepris', ...priceEvidence(offer,date) };
+  const expired = car.priceUntil && car.priceUntil < date;
+  return {value:expired ? null : car.price, label:expired ? 'Ny pris avventes' : car.priceType,
+    ...priceEvidence(car,date), ...(expired ? {verified:false,stale:false} : {})};
 }
 
 export const priceStatus = price => price.value==null ? 'Ny pris avventes' : price.verified
-  ? 'Sjekket hos bilmerket' : 'Pris må bekreftes';
+  ? 'Sjekket hos bilmerket' : price.stale ? 'Over 30 dager siden prissjekk' : 'Pris må bekreftes';
+export const priceProvenance = price => priceStatus(price) +
+  (/^\d{4}-\d{2}-\d{2}$/.test(price.checked) && Number.isFinite(Date.parse(price.checked)) ? ' · ' + dateLabel(price.checked) : '');
+
+export function comparisonFacts(cars, prices) {
+  if (cars.length < 2) return [];
+  const allElectric = cars.every(car=>car.fuel==='Elbil');
+  const comparableRange = allElectric || cars.every(car=>car.fuel==='Ladbar hybrid');
+  const metrics = [
+    ['Kjøpspris',car=>prices.get(car.id)?.verified ? prices.get(car.id).value : null,nok,1,'lavere pris'],
+    ...(comparableRange ? [['Rekkevidde (WLTP)',car=>car.range,value=>measure(value,'km'),-1,'lengre rekkevidde']] : []),
+    ['Bagasjerom',car=>car.boot,value=>measure(value,'l'),-1,'mer plass'],
+    ['Tilhenger med brems',car=>car.tow,value=>measure(value,'kg'),-1,'mer hengervekt'],
+    ...(allElectric ? [['Oppgitt ladetid (10–80 %)',car=>car.chargeMinutes,value=>measure(value,'min'),1,'kortere ladetid']] : [])
+  ];
+  return metrics.flatMap(([label,read,format,direction,phrase])=>{
+    const values = cars.map(car=>({car,value:read(car)}));
+    if (values.some(({value})=>!Number.isFinite(value))) return [];
+    const [first,second] = values.sort((a,b)=>direction*(a.value-b.value));
+    if (first.value===second.value) return [];
+    return [{label,car:first.car,difference:format(Math.abs(first.value-second.value))+' '+phrase+
+      (cars.length===3 ? ' enn neste' : '')}];
+  });
+}
 
 export function catalogReview(data,date=today()) {
   const dateOffset = days => new Date(Date.parse(date)+days*86400000).toISOString().slice(0,10);
@@ -37,44 +94,63 @@ export function catalogReview(data,date=today()) {
   return {cars,offers,liveOffers};
 }
 
+// Merketilhørighet i den norske oversikten, uavhengig av fabrikkland.
+export const chineseBrands = new Set(['Aito','AVATR','BYD','Changan','Denza','Dongfeng','Exlantix','Firefly','GAC','Hongqi','JAC','JAECOO','Leapmotor','Li Auto','Maxus','MG','MHERO','NIO','OMODA','Seres','Voyah','XPENG','Zeekr']);
+
 export function catalogFilters(values) {
   return Object.fromEntries(Object.entries(values).filter(([key,value])=>{
+    if (key==='highlight') return Object.hasOwn(catalogHighlights,value);
     if (['price','range','tow','boot','seats'].includes(key)) return /^\d{1,8}$/.test(value) && Number(value)>0;
-    return ['q','brand','body','fuel','drive','availability','offer','rate','saved','verified','sort','show'].includes(key) && typeof value==='string' && value.length<=160 && value!=='';
+    return ['q','brand','china','body','fuel','drive','availability','offer','rate','saved','verified','estimate','sort','show'].includes(key) && typeof value==='string' && value.length<=160 && value!=='';
   }));
+}
+
+const searchIndex = new WeakMap();
+function searchRecords(data,date) {
+  const cached = searchIndex.get(data);
+  if (cached?.date === date) return cached.records;
+  const offers = activeByCar(data.offers,date);
+  const records = data.cars.map(car => {
+    const searchable = [carTitle(car),car.brand,car.trim,car.body,car.fuel,car.drive];
+    if (chineseBrands.has(car.brand)) searchable.push('Kina','kinesiske elbiler');
+    const {value:price,verified} = marketPrice(car,data.offers,date);
+    const active = offers.get(car.id);
+    return {car,price,verified,hasOffer:Boolean(active),hasRate:active?.some(offer=>offer.kind==='Rente'),
+      haystack:searchable.map(searchKey), words:new Set(searchable.flatMap(value=>normalize(value).split(/[^\p{L}\p{N}]+/u)))};
+  });
+  searchIndex.set(data,{date,records});
+  return records;
 }
 
 export function findCars(data, filters, fav = [], date = today()) {
   const query = normalize(filters.q || '').trim().split(/[\s/]+/).map(searchKey).filter(Boolean).map(term=>term==='vw' ? 'volkswagen' : term);
   const joinedQuery = query.join('');
-  const active = data.offers.filter(offer => isActive(offer, date));
-  const hasOffer = new Set(active.map(offer => offer.car));
-  const hasRate = new Set(active.filter(offer => offer.kind === 'Rente').map(offer => offer.car));
-  const priced = data.cars.map(car => {
-    const {value:price,verified} = marketPrice(car,active,date);
-    return {car,price,verified};
-  });
+  const priced = searchRecords(data,date);
   const max = filters.price ? Number(filters.price) : Infinity;
   const minRange = Number(filters.range || 0);
   const minTow = Number(filters.tow || 0);
   const minSeats = Number(filters.seats || 0);
   const minBoot = Number(filters.boot || 0);
-  const result = priced.filter(({car,price,verified}) => {
-    const haystack = [carTitle(car), car.brand, car.trim, car.body, car.fuel, car.drive].map(searchKey);
-    return (haystack.some(value => value.includes(joinedQuery)) || query.every(term => haystack.some(value => value.includes(term))))
+  const result = priced.filter(({car,price,verified,hasOffer,hasRate,haystack,words}) => {
+    const matchesTerm = term => /^\d$/.test(term)
+      ? words.has(term)
+      : haystack.some(value=>value.includes(term));
+    return (haystack.some(value => value.includes(joinedQuery)) || query.every(matchesTerm))
+      && (!filters.china || car.fuel==='Elbil' && chineseBrands.has(car.brand))
       && (!filters.brand || car.brand === filters.brand)
       && (!filters.body || car.body === filters.body)
       && (!filters.fuel || car.fuel === filters.fuel)
       && (!filters.drive || car.drive === filters.drive)
-      && (max === Infinity || price != null && price <= max)
+      && (max === Infinity || price != null && price <= max && (verified || filters.estimate === '1'))
       && (!minRange || car.range != null && car.range >= minRange)
       && (!minSeats || car.seats >= minSeats)
       && (!minTow || car.tow >= minTow)
       && (!minBoot || car.boot >= minBoot)
-      && (!filters.offer || hasOffer.has(car.id))
-      && (!filters.rate || hasRate.has(car.id))
+      && (!filters.offer || hasOffer)
+      && (!filters.rate || hasRate)
       && (!filters.verified || verified)
-      && (!filters.availability || car.availability === filters.availability)
+      && (!filters.availability || (filters.availability === 'I salg'
+        ? ['Oppført for salg','Lagerbil'].includes(car.availability) : car.availability === filters.availability))
       && (!filters.saved || fav.includes(car.id));
   });
   const ascendingPrice = (a, b) => (a.price ?? Infinity) - (b.price ?? Infinity);
@@ -85,7 +161,8 @@ export function findCars(data, filters, fav = [], date = today()) {
     name: (a,b) => carTitle(a.car).localeCompare(carTitle(b.car), 'nb'),
     featured: (a,b) => (a.car.featured ?? Infinity) - (b.car.featured ?? Infinity) || (Number(b.verified) - Number(a.verified)) || ascendingPrice(a,b)
   };
-  result.sort((a,b) => sort[filters.sort in sort && Object.hasOwn(sort, filters.sort) ? filters.sort : 'featured'](a,b) || a.car.id.localeCompare(b.car.id));
+  const order = sort[Object.hasOwn(sort,filters.sort) ? filters.sort : 'featured'];
+  result.sort((a,b) => (max !== Infinity ? Number(b.verified)-Number(a.verified) : 0) || order(a,b) || a.car.id.localeCompare(b.car.id));
   return result.map(({car}) => car);
 }
 

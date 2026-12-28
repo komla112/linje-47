@@ -1,0 +1,8 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="find-car" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/search">
+        <intent android:action="no.bilkjopsguide.app.FIND" android:targetPackage="no.bilkjopsguide.app" android:targetClass="no.bilkjopsguide.app.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="saved-cars" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/saved">
+        <intent android:action="no.bilkjopsguide.app.SAVED" android:targetPackage="no.bilkjopsguide.app" android:targetClass="no.bilkjopsguide.app.MainActivity" />
+    </shortcut>
+</shortcuts>

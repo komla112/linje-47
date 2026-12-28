@@ -1,0 +1,5 @@
+<resources>
+    <style name="GuideTheme" parent="BaseGuideTheme">
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

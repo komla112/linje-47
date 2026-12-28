@@ -1,0 +1,62 @@
+plugins {
+    id 'com.android.application' version '8.13.0'
+}
+
+def signing = providers.environmentVariable('BILGUIDE_KEYSTORE')
+def password = providers.environmentVariable('BILGUIDE_STORE_PASSWORD')
+def alias = providers.environmentVariable('BILGUIDE_KEY_ALIAS')
+def keySecret = providers.environmentVariable('BILGUIDE_KEY_PASSWORD')
+
+android {
+    namespace 'no.bilkjopsguide.app'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+
+    defaultConfig {
+        applicationId 'no.bilkjopsguide.app'
+        minSdk 28
+        targetSdk 36
+        versionCode 6
+        versionName '1.0'
+    }
+
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/bilguide'))
+
+    signingConfigs {
+        if (signing.isPresent()) {
+            release {
+                storeFile file(signing.get())
+                storePassword password.get()
+                keyAlias alias.get()
+                keyPassword keySecret.get()
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (signing.isPresent()) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.register('prepareGuide', Exec) {
+    def generated = layout.buildDirectory.dir('generated/bilguide/site')
+    def repository = rootProject.file('../..')
+    workingDir repository
+    commandLine 'node', 'mobile/build.mjs', generated.get().asFile.absolutePath
+    inputs.dir(new File(repository, 'content'))
+    inputs.dir(new File(repository, 'public'))
+    inputs.dir(new File(repository, 'src'))
+    inputs.dir(new File(repository, 'mobile/web'))
+    inputs.files(new File(repository, 'mobile/build.mjs'), new File(repository, 'build.mjs'))
+    inputs.property('catalogOrigin', providers.environmentVariable('BILGUIDE_PUBLIC_ORIGIN').orElse('https://bilkjopsguiden.no'))
+    outputs.dir(generated)
+}
+
+tasks.named('preBuild') { dependsOn('prepareGuide') }

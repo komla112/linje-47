@@ -32,7 +32,8 @@ test('editor saves an article and publishes only the photo it uses',async()=>{
     assert.equal(invalid.status,422);
     const start=JSON.parse((await send('/studio/api/draft')).body);
     const draft=structuredClone(start.data);
-    draft.articles.push({...draft.articles[0],id:'redigeringstest',title:'En redigert nyhet',published:false,image});
+    const sources=draft.articles[0].sources;
+    draft.articles.push({...draft.articles[0],id:'redigeringstest',title:'En redigert nyhet',published:false,image,sources:[]});
     const saved=await send('/studio/api/draft',{data:draft,revision:start.revision});
     assert.equal(saved.status,200);
     const { revision }=JSON.parse(saved.body);
@@ -44,7 +45,13 @@ test('editor saves an article and publishes only the photo it uses',async()=>{
     assert.equal(draftBuild.status,200);
     await assert.rejects(stat(join(folder,'dist',image)),{code:'ENOENT'});
     draft.articles.at(-1).published=true;
-    const published=await send('/studio/api/publish',{data:draft,revision:JSON.parse(draftBuild.body).revision});
+    const publishRequest={data:draft,revision:JSON.parse(draftBuild.body).revision};
+    const unsourced=await send('/studio/api/publish',publishRequest);
+    assert.equal(unsourced.status,422);
+    assert.match(JSON.parse(unsourced.body).message,/legg til minst én kilde før publisering/);
+    assert.equal((await send('/nyheter/redigeringstest/')).status,404);
+    draft.articles.at(-1).sources=sources;
+    const published=await send('/studio/api/publish',publishRequest);
     assert.equal(published.status,200);
     const page=await send('/nyheter/redigeringstest/');
     assert.equal(page.status,200);

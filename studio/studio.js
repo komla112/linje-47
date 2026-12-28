@@ -5,9 +5,9 @@ const $ = id => document.getElementById(id);
 const e = esc;
 const selectValues = {
   fuel:['Elbil','Ladbar hybrid','Hybrid','Bensin','Diesel'],
-  body:['Småbil','Kompaktbil','SUV','Sedan','Stasjonsvogn','Flerbruksbil','Personbil'],
-  drive:['Forhjulstrekk','Bakhjulsdrift','Firehjulstrekk'],
-  priceType:['Veiledende pris','Oppgitt pris','Kampanjepris','Konfiguratorpris'],
+  body:['Småbil','Kompaktbil','SUV','Sedan','Stasjonsvogn','Flerbruksbil','Coupé','Kabriolet','Pickup','Personbil'],
+  drive:['Forhjulstrekk','Bakhjulsdrift','Firehjulstrekk','Ikke oppgitt'],
+  priceType:['Veiledende pris','Oppgitt pris','Kampanjepris','Konfiguratorpris','Pris avventes'],
   availability:['Oppført for salg','Lagerbil','Avklar med forhandler','Kommende'],
   category:['Kampanjer','Nye biler','Kjøpsråd','Marked'],
   kind:['Rente','Pris','Utstyr'],
@@ -21,7 +21,7 @@ const fields = {
     ['price','Pris (NOK)','number'],['priceType','Pristype','select'],['priceUntil','Siste dato for prisen','date'],['checked','Kontrolldato','date'],
     ['fuel','Drivstoff','select'],['body','Biltype','select'],['drive','Drivhjul','select'],['availability','Salgsstatus','select'],
     ['verified','Prisen er sjekket hos bilmerket','checkbox'],['featured','Plassering i utvalget','number'],
-    ...optionalSpecs,['specSource','Teknisk kilde','url'],['serviceSource','Servicekilde','url'],['source','Kildelenke','url'],['maker','Offisiell modellside','url'],['image','Bilde, f.eks. /media/min-bil.webp','text'],['imageSource','Bildekilde','url'],['note','Merknad','textarea']],
+    ...optionalSpecs,['specSource','Teknisk kilde','url'],['dimensionsSource','Kilde for bilens mål','url'],['chargeTimeSource','Kilde for oppgitt ladetid','url'],['serviceSource','Servicekilde','url'],['source','Kildelenke','url'],['maker','Offisiell modellside','url'],['image','Bilde, f.eks. /media/min-bil.webp','text'],['imageSource','Bildekilde','url'],['note','Merknad','textarea']],
   offers:[['id','Unik adresse','text'],['car','Bilvariant','select'],['kind','Type','select'],['title','Tittel','text'],
     ['start','Startdato','date'],['end','Sluttdato','date'],['checked','Kontrolldato','date'],['source','Kilde','url'],['verified','Vilkårene er sjekket hos bilmerket','checkbox'],['archived','Arkiver kampanjen','checkbox'],['terms','Vilkår','textarea'],
     ['price','Kontanttilbud (NOK)','number','Pris'],['financePrice','Bilpris ved lån (NOK)','number','Rente'],

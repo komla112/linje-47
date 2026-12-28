@@ -8,7 +8,7 @@ import { renderPage } from '../src/site.mjs';
 const date='2026-12-14';
 const vehicle = (id,price,range,other={})=>({
   id,brand:'Test',model:id,trim:'Standard',price,fuel:'Elbil',drive:'Forhjulstrekk',
-  availability:'Oppført for salg',verified:true,range,seats:5,boot:400,tow:1000,...other
+  availability:'Oppført for salg',checked:date,verified:true,range,seats:5,boot:400,tow:1000,...other
 });
 
 test('the car and loan quote share verified option prices and preserve unknown costs',()=>{
@@ -83,6 +83,16 @@ test('ownership uses both energy channels for plug-in hybrids and requires known
   assert.equal(ownershipCost(common,{...caseA,energyUse:null}),null);
   assert.ok(ownershipCost(common,{...caseA,powerShare:0,energyUse:null}));
   assert.equal(ownershipCost(common,{...ev,price:null}),null);
+});
+
+test('charging away changes only the electricity share of plug-in hybrid energy costs',()=>{
+  const hybrid={...ev,powerShare:50,fuelUse:6};
+  const settings={...common,chargeAwayPercent:25,awayElectricityPrice:5.2};
+  assert.equal(ownershipCost(settings,hybrid).energy,66600);
+  assert.equal(ownershipCost({...settings,awayElectricityPrice:null},hybrid),null);
+  assert.ok(ownershipCost({...settings,awayElectricityPrice:0},hybrid));
+  assert.equal(ownershipCost({...settings,chargeAwayPercent:100},ev).energy,70200);
+  assert.equal(ownershipCost({...settings,awayElectricityPrice:null},{...hybrid,powerShare:0}).energy,103500);
 });
 
 test('ownership honors campaign interest changes, financed fees and equity requirements',()=>{

@@ -2,8 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { createBuild, readCatalog, publicCatalog, publicPath } from '../build.mjs';
-import { catalogReview, findCars, isActive, loan, marketPrice } from '../public/core.js';
+import { renderPage } from '../src/site.mjs';
+import { catalogFilters, catalogReview, findCars, garageClearance, isActive, loan, marketPrice } from '../public/core.js';
 import { specs } from '../public/specs.js';
+import { winterTestFor, winterTests } from '../public/winter.js';
+import { articleCard, articleDetail, carCard, comparisonDimensions, winterComparison } from '../public/view.js';
+import { approvedStaticMedia } from '../src/media.mjs';
 import { validate } from '../src/validate.mjs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -12,6 +16,108 @@ import { join } from 'node:path';
 const data = await readCatalog();
 const catalog = publicCatalog(data);
 const on = '2026-12-11';
+test('winter tests identify the tested variant and keep related results out of the highlight',()=>{
+  const byId=new Map(data.cars.map(car=>[car.id,car]));
+  for (const test of winterTests) {
+    assert.equal(new URL(test.source).protocol,'https:');
+    assert.ok(data.cars.some(car=>car.brand===test.brand && car.model===test.model),test.model);
+    if (test.carId) {
+      assert.equal(byId.get(test.carId)?.model,test.model);
+      assert.equal(winterTestFor(byId.get(test.carId)),test);
+    }
+  }
+  const cross=byId.get('hyundai-inster-long-range-cross');
+  const inster=byId.get('hyundai-inster-standard-range-advanced');
+  assert.match(carCard(cross,data,false,'price','','winter'),/256 km/);
+  assert.match(carCard(inster,data,false,'price','','winter'),/En annen utgave er testet/);
+  assert.doesNotMatch(carCard(inster,data,false,'price','','winter'),/256 km/);
+  assert.match(winterComparison([inster]),/Se test av en annen utgave[\s\S]*256 km/);
+  assert.match(winterComparison([byId.get('smart-5-brabus-awd')]),/Avbrutt[\s\S]*16 min/);
+  assert.match(winterComparison([byId.get('renault-5-e-tech-techno-52-kwh')]),/Anslått rekkevidde[\s\S]*265 km/);
+  const filters=catalogFilters({fuel:'Elbil',sort:'price',highlight:'winter'});
+  assert.equal(filters.highlight,'winter');
+  assert.deepEqual(findCars(data,filters,[],on),findCars(data,{fuel:'Elbil',sort:'price'},[],on));
+});
+
+test('the winter test index includes all catalog illustrations and compares only matched variants',()=>{
+  const page=renderPage('/vintertest/',data);
+  assert.match(renderPage('/',data),/href="\/vintertest\/"/);
+  assert.equal([...page.matchAll(/data-winter-result=/g)].length,winterTests.length);
+  assert.equal([...page.matchAll(/class="winter-car-image"/g)].length,winterTests.length);
+  assert.equal([...page.matchAll(/data-compare=/g)].length,winterTests.filter(test=>test.carId).length);
+  assert.match(page,/Testede varianter/);
+  assert.match(page,/Tester av andre utgaver/);
+});
+
+test('winter results show the measured figures before the variant, sources and conditions',()=>{
+  const sealion=data.cars.find(car=>car.id==='byd-sealion-7-excellence-awd');
+  const inster=data.cars.find(car=>car.id==='hyundai-inster-long-range-cross');
+  const untestedInster=data.cars.find(car=>car.id==='hyundai-inster-standard-range-advanced');
+  const html=winterComparison([sealion]);
+  const sources=html.match(/<details class="disclosure winter-conditions"><summary>Kilder og testforhold<\/summary>[\s\S]*?<\/details>/)?.[0];
+  assert.ok(sources);
+  assert.match(sources,/NAF og Motor · El Prix vinter 2025/);
+  assert.match(sources,/−6 til \+8 °C langs ruta/);
+  assert.match(sources,/91,3 kWh/);
+  assert.match(sources,/502 km/);
+  assert.match(sources,/naf\.no/);
+  const overview=html.replace(sources,'');
+  assert.match(overview,/429 km[\s\S]*31 min/);
+  assert.doesNotMatch(overview,/El Prix vinter 2025|−6 til \+8 °C|502 km|91,3 kWh/);
+  assert.match(winterComparison([sealion,inster]),/Bilene ble testet under ulike forhold/);
+  assert.doesNotMatch(winterComparison([sealion,untestedInster]),/Bilene ble testet under ulike forhold/);
+});
+
+test('published news has an approved image on the card and article, with a fallback for new entries',()=>{
+  const articles=data.articles.filter(article=>article.published);
+  assert.ok(articles.length);
+  for (const article of articles) {
+    assert.ok(approvedStaticMedia.has(article.image),article.id);
+    const image='<img src="'+article.image+'"';
+    const card=articleCard(article);
+    assert.ok(card.includes(image),article.id);
+    assert.equal([...card.matchAll(/<a\s/g)].length,1,article.id);
+    assert.ok(articleDetail(article,data).includes(image),article.id);
+  }
+  const pendingImage={...articles[0],image:null,imageSource:null};
+  assert.match(articleCard(pendingImage),/src="\/media\/fjord\.webp"/);
+  assert.match(articleDetail(pendingImage,data),/src="\/media\/fjord\.webp"/);
+});
+
+test('garage clearance uses unfolded mirrors and handles a single input, zero clearance and missing vehicle dimensions',()=>{
+  const cross=catalog.cars.find(car=>car.id==='hyundai-inster-long-range-cross');
+  const modelY=catalog.cars.find(car=>car.id==='tesla-model-y-bakhjulsdrift');
+  const luna=catalog.cars.find(car=>car.id==='changan-deepal-s05-awd-luna');
+  const space={length:470,width:205};
+  assert.deepEqual(garageClearance(cross,space),{length:85.5,width:17.5});
+  assert.deepEqual(garageClearance(modelY,space),{length:-9.7,width:-7.9});
+  assert.deepEqual(garageClearance(modelY,{width:212.9}),{length:null,width:0});
+  assert.deepEqual(garageClearance(luna,space),{length:null,width:null});
+  assert.match(comparisonDimensions([cross]),/Størrelse og garasjesjekk/);
+  const comparison=comparisonDimensions([cross,modelY,luna]);
+  assert.match(comparison,/Smaleste bredde \(cm\)/);
+  assert.match(comparison,/Mål ikke oppgitt/);
+  assert.match(comparison,/Kilde for mål/);
+});
+
+test('manufacturer charge times retain their sources and remain distinct from winter test times',()=>{
+  const aurora=catalog.cars.find(car=>car.id==='changan-deepal-s05-awd-aurora-plus');
+  const ev4=catalog.cars.find(car=>car.id==='kia-ev4-air-standard-range');
+  assert.equal(ev4.chargeMinutes,29);
+  assert.equal(aurora.chargeMinutes,23);
+  assert.equal(aurora.equipment.find(item=>item.id==='panoramic-glass-roof').status,'standard');
+  assert.equal(new URL(ev4.chargeTimeSource).protocol,'https:');
+  assert.match(carCard(ev4,data,false,'price','','charge'),/Oppgitt ladetid[\s\S]*Kilde for ladetid/);
+  assert.match(carCard(aurora,data,false,'price','','charge'),/Se vintertesten/);
+  assert.doesNotMatch(carCard(aurora,data,false,'price','','charge'),/Oppgitt ladetid/);
+});
+
+test('a standalone model number does not match a digit in a battery size',()=>{
+  const matches=findCars(data,{q:'Renault 5'},[],on);
+  assert.ok(matches.some(car=>car.model==='5 E-Tech'));
+  assert.ok(matches.every(car=>car.model!=='4 E-Tech'));
+  assert.ok(findCars(data,{q:'Renault 4 52'},[],on).some(car=>car.model==='4 E-Tech'));
+});
 test('every variant exports a stable and identical field set',()=>{
   assert.deepEqual(validate(data,publicPath),[]);
   const keys = Object.keys(catalog.cars[0]);
@@ -47,7 +153,7 @@ test('expiry is inclusive and restores reference prices',()=>{
   const offer = data.offers.find(item=>item.car===car.id);
   assert.equal(isActive(offer,offer.end),true);
   assert.equal(isActive(offer,'2027-01-01'),false);
-  assert.deepEqual([marketPrice(car,data.offers,on).value,marketPrice(car,data.offers,on).verified],[249900,true]);
+  assert.deepEqual([marketPrice(car,data.offers,offer.end).value,marketPrice(car,data.offers,offer.end).verified],[249900,true]);
   assert.equal(marketPrice(car,data.offers,'2027-01-01').value,269900);
   assert.equal(marketPrice({...car,priceUntil:'2026-12-31'},data.offers,'2027-01-01').value,null);
   assert.equal(findCars(data,{offer:1},[],'2027-01-01').length,0);

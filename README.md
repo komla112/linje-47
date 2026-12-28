@@ -1,6 +1,6 @@
 # Bilkjøpsguide
 
-Norsk nybilguide med filtrert modelloversikt, variantbaserte bilsider, favoritter, sammenligning, priser, kampanjer, billånskalkulator, kjøpsguide og nyheter. Bilvariantene bruker samme felter og enheter på nettsiden og i katalogen for en framtidig app.
+Norsk nybilguide med filtrert modelloversikt, variantbaserte bilsider, favoritter, sammenligning, priser, kampanjer, billånskalkulator, kjøpsguide og nyheter. Bilvariantene bruker samme felter og enheter på nettsiden og i mobilappene.
 
 ## Åpne prosjektet lokalt
 
@@ -14,12 +14,23 @@ npm start
 - Redigeringspanelet åpnes på [127.0.0.1:4311/studio/](http://127.0.0.1:4311/studio/). Oppdater en oppføring, lagre som utkast og velg **Bygg nettsiden** når endringene er klare.
 - Kjør **npm run build** for statiske sider i **dist/**, eller **node offline.mjs Bilkjopsguide.html** for en interaktiv forhåndsvisning som kan åpnes direkte i nettleseren.
 
+## Finn nye modeller og varianter
+
+Kjør `npm run catalog:scan` for å finne endringer i norske prislister, importørenes modellmenyer, forhandlerutvalg og bilnyheter. Les [reglene for markedskontroll](research/Markedskontroll.md) og resultatene i `.market-review/report.json`. Skanneren endrer ingen oppføringer. Bruk `npm run catalog:review` i tillegg for OFV, prisstatus og kampanjeutløp.
+
+I biloversikten kan du velge **Kinesiske elbilmerker**, **Kommende biler** og **Alle varianter**. Oppføringer uten norsk pris har `price: null` og holdes utenfor maksprisfilteret.
+
 ## Kjøpsreisen og appen
 
+[Bilkjøpsguide for iOS og Android](mobile/README.md) har egne mobilskjermer, delingsmeny, snarveier og kalender. Appene bruker katalogen, bilvelgeren og eierkostnadsmodellen fra dette prosjektet.
+
 - **Bilvelger** bruker kravene dine til å finne relevante modeller. Hvert treff viser én variant per modell. Ved et fast budsjett vises biler med referansepris i listen over opplysninger som må avklares.
+- **Vintertest** i menyen åpner en søkbar oversikt med modellbilder, vinterrekkevidde, ladetid og kilder. Fra samme side kan du legge matchede varianter til sammenligning. **Fremhev på bilkort** i biloversikten viser valgt egenskap uten å endre søk eller sortering. [Les om vinterdataene](research/Vintertester.md).
+- **Lagrede søk** i biloversikten åpner samme filtre igjen med katalogen som er tilgjengelig. Under **Lagrede biler** kan du notere prøvekjøring og lagre et skriftlig tilbud for hver variant. En gyldig kontantpris kan brukes i eierkostnaden med ordinær finansiering. Søket og notatene lagres på enheten.
 - **Prisstatus** følger bilen fra søkeresultat til sammenligning og kalkulator. Velg **Kun priser sjekket hos bilmerket** når du vil bruke kun den aktive prisen som er bekreftet mot produsenten eller importøren. Forvent endringer i levering, lagerstatus og tilvalg.
 - **Sammenligning** kan ta de valgte bilvariantene direkte videre til **Eierkostnad**. Du ser gjennomsnittlig eierkostnad, betaling ved kjøp og det som går ut av kontoen per måned. Ved et kampanjelån kan du legge inn gebyrene som mangler. Startsatsene er redigerbare regneeksempler. For en ladbar hybrid fyller du inn eget forbruk for kjøring på strøm og drivstoff.
 - **Billån** kan sammenligne ordinært lån og kampanjelån med egne priser, egenkapital og løpetid. Totalsammenligningen vises når gebyrene for begge lån er kjent. Ved en utløpt kampanjelenke kan du bruke kalkulatoren med egne vilkår.
+- **Lading** i eierkostnaden kan beregnes med egen hjemmepris, pris borte og andel strøm ladet borte. Andelen gjelder energimengden som lades, slik at kalkulatoren kan regne ut en gjennomsnittspris per kWh.
 - **Installer appen** fra nettsiden på HTTPS eller en lokal forhåndsvisning i nettlesere som støtter installasjon. Den installerte webappen åpner samme guide. Favoritter, bilvalg og egne tall lagres på enheten. Når nettforbindelsen faller ut, kan appen vise lagrede offentlige sider. Prisene hentes på nytt når du åpner guiden med nett.
 - HTML filen fra offline eksporten kan åpnes direkte og inneholder en kopi av katalogen fra bygget. Nettstedet med installasjon og redigering leveres i prosjektet.
 
@@ -59,7 +70,7 @@ Offisielle veiledninger for [Workers med statiske filer](https://developers.clou
 - **Biler** gir deg ett skjema per variant med pris, tekniske data, service, kilder og lenke til merket. Huk av for kildekontroll når grunnprisen er sjekket hos produsent eller importør. Oppfølgingsfilteret viser grunnpriser uten bekreftelse, utløpte grunnpriser og oppføringer over 30 dager gamle.
 - **Importer bilvarianter** under Biler tar en JSON-fil med `version: 1` og en `cars`-liste i samme format som katalogen. Redaktøren får se antall nye varianter før import. Serveren validerer hele utkastet, og eksisterende varianter identifiseres med sin unike adresse. Publisering skjer med den vanlige publiseringsknappen etter kontroll av utkastet.
 - **Kampanjer** knyttes til den aktuelle varianten. Registrer start og slutt, kilde, vilkår og separat bilpris ved kampanjelån. Tilbud vises som aktive fram til og med sluttdagen i norsk tid.
-- **Nyheter** har kategori, ingress, brødtekst, bilde, kilder og relevante biler. Oppføringer kan lagres som utkast og publiseres senere.
+- **Nyheter** har kategori, ingress, brødtekst, bilde, kilder og relevante biler. Lag et utkast for bekreftede nye elbilmodeller og vesentlig ny bilinformasjon. Saker som skal vises på nettsiden krever minst én navngitt kilde med HTTPS-lenke. [Redaksjonell regel for nyheter](research/Markedskontroll.md#fast-nyhetsregel).
 - **Bilder** kan lastes opp fra bil- eller artikkelskjemaet. I Cloudflare velger redaktøren publiseringsgrunnlag, og oppgir en referanse ved lisens eller skriftlig tillatelse. Bildet må være knyttet til publisert innhold for å vises offentlig.
 - **Grunnkatalogens bilder** har dokumentert bruksrett i **content/media-approvals.json**. Registrer grunnlaget der for nye bilder i Git, eller last opp bilder med godkjenning i redaktørpanelet. Modeller uten godkjent bilde vises med tekniske data.
 

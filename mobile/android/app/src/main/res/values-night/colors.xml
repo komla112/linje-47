@@ -1,0 +1,6 @@
+<resources>
+    <color name="paper">#111D23</color>
+    <color name="navigation_background">#111D23</color>
+    <bool name="light_status_bar">false</bool>
+    <color name="system_accent">#90E1CB</color>
+</resources>

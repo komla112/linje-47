@@ -1,12 +1,12 @@
 import { specs } from '../public/specs.js';
 
 export const idPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-export const bodyTypes = ['Småbil', 'Kompaktbil', 'SUV', 'Sedan', 'Stasjonsvogn', 'Flerbruksbil', 'Personbil'];
+export const bodyTypes = ['Småbil', 'Kompaktbil', 'SUV', 'Sedan', 'Stasjonsvogn', 'Flerbruksbil','Coupé','Kabriolet','Pickup', 'Personbil'];
 export const fuels = ['Elbil', 'Ladbar hybrid', 'Hybrid', 'Bensin', 'Diesel'];
-export const drives = ['Forhjulstrekk', 'Bakhjulsdrift', 'Firehjulstrekk'];
+export const drives = ['Forhjulstrekk', 'Bakhjulsdrift', 'Firehjulstrekk','Ikke oppgitt'];
 export const articleCategories = ['Kampanjer', 'Nye biler', 'Kjøpsråd', 'Marked'];
 export const offerTypes = ['Rente', 'Pris', 'Utstyr'];
-export const priceTypes = ['Veiledende pris', 'Oppgitt pris', 'Kampanjepris', 'Konfiguratorpris'];
+export const priceTypes = ['Veiledende pris', 'Oppgitt pris', 'Kampanjepris', 'Konfiguratorpris','Pris avventes'];
 export const equipmentStatuses = ['standard','extra','unavailable'];
 
 export function safeURL(value) {
@@ -48,11 +48,15 @@ export function validateCatalog(data, hasMedia) {
     const say = (ok, msg) => check(ok, car.id + ' · ' + msg);
     say([car.brand,car.model,car.trim].every(item => line(item)), 'fyll ut merke, modell og variant.');
     say(typeof car.verified === 'boolean' && ['Oppført for salg','Lagerbil','Avklar med forhandler','Kommende'].includes(car.availability), 'velg salgsstatus og kildekontroll.');
-    say(priceTypes.includes(car.priceType) && num(car.price, 1, 25000000), 'fyll ut pris og pristype.');
+    const pending = car.priceType === 'Pris avventes';
+    say(pending ? car.price === null && !car.verified && !car.priceUntil && ['Kommende','Avklar med forhandler'].includes(car.availability)
+      : priceTypes.includes(car.priceType) && num(car.price, 1, 25000000), 'fyll ut pris og pristype. Pris avventes krever tom pris og kommende eller uavklart salgsstatus.');
     say(validDate(car.checked) && optional(car.priceUntil, validDate) && (car.priceType !== 'Kampanjepris' || validDate(car.priceUntil)), 'fyll ut kontrolldato og sluttdato for kampanjepris.');
     say(fuels.includes(car.fuel) && bodyTypes.includes(car.body) && drives.includes(car.drive), 'velg drivstoff, biltype og drivhjul.');
     for (const key of [...specs.filter(spec => spec.type === 'number').map(spec => spec.key), 'featured']) say(optional(car[key], value => num(value, ['tow','charging','acCharging'].includes(key) ? 0 : 0.01, key === 'seats' ? 12 : key === 'serviceMonths' ? 120 : ['warrantyKm','serviceKm'].includes(key) ? 1000000 : 10000)), 'ugyldig tall for ' + key + '.');
     say(safeURL(car.source) && safeURL(car.maker) && optional(car.specSource,safeURL) && optional(car.serviceSource,safeURL), 'oppgi kildelenke og merkelenke med HTTPS.');
+    say(optional(car.dimensionsSource,safeURL) && ([car.lengthMm,car.mirrorWidthMm].every(value=>value==null) || safeURL(car.dimensionsSource)), 'bilens mål krever en kildelenke med HTTPS.');
+    say(optional(car.chargeTimeSource,value=>safeURL(value) && car.chargeMinutes!=null), 'kilde for oppgitt ladetid krever ladetid og en kildelenke med HTTPS.');
     say(optional(car.batteryBasis,value => ['Netto','Brutto','Ikke spesifisert'].includes(value)), 'velg grunnlag for batterimåling.');
     say(optional(car.servicePlan,value=>['Fast intervall','Etter serviceindikator','Etter vedlikeholdsplan'].includes(value)), 'velg serviceplan.');
     say(media(car.image) && optional(car.imageSource, safeURL), 'velg et bilde som finnes i mediebiblioteket, og bruk HTTPS i bildekilden.');
@@ -99,6 +103,7 @@ export function validateCatalog(data, hasMedia) {
     say(media(article.image) && optional(article.imageSource,safeURL), 'bilde eller bildekilde er ugyldig.');
     say(Array.isArray(article.body) && article.body.length > 0 && article.body.every(item => line(item, 3500)), 'legg til minst ett avsnitt.');
     say(Array.isArray(article.sources) && article.sources.every(item => item && line(item.label) && safeURL(item.url)), 'kilder må ha navn og HTTPS-lenke.');
+    say(!article.published || article.sources?.length > 0, 'legg til minst én kilde før publisering.');
     say(Array.isArray(article.related) && article.related.every(id => cars.has(id)), 'velg eksisterende bilvarianter.');
   }
   return errors;

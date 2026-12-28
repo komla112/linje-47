@@ -1,0 +1,126 @@
+{
+  "variants": "https://nybilpriser.no/sok?drivlinje=Fullelektrisk",
+  "lists": [
+    "https://nybilvelgeren.no/nye-biler/elbil",
+    "https://nybilvelgeren.no/nye-biler/kinesiske-biler"
+  ],
+  "sites": [
+    {
+      "name": "XPENG",
+      "url": "https://www.xpeng.com/no",
+      "pattern": "^/no/(model/|campaign/[^/]*teaser)"
+    },
+    {
+      "name": "BYD",
+      "url": "https://byd.no/",
+      "pattern": "^/modeller/"
+    },
+    {
+      "name": "Changan",
+      "url": "https://www.changaneurope.com/no",
+      "pattern": "^/no/modeller/[^/]+$"
+    },
+    {
+      "name": "Denza",
+      "url": "https://www.denza.com/no/sitemap.xml",
+      "pattern": "^/no/modeller/[^/]+$"
+    },
+    {
+      "name": "Dongfeng",
+      "url": "https://www.dong-feng.no/",
+      "pattern": "^/[a-z0-9-]+$"
+    },
+    {
+      "name": "Exlantix",
+      "url": "https://exlantixnorge.no/",
+      "pattern": "^/modeller/"
+    },
+    {
+      "name": "GAC",
+      "url": "https://www.gacgroup.no/",
+      "pattern": "^/aion-[^/]+$"
+    },
+    {
+      "name": "Hongqi",
+      "url": "https://hongqi.no/",
+      "pattern": "^/biler/[^/]+$"
+    },
+    {
+      "name": "JAC",
+      "url": "https://jacmotors.no/",
+      "pattern": "^/modeller/"
+    },
+    {
+      "name": "OMODA og JAECOO",
+      "url": "https://omodajaecoo.no/",
+      "pattern": "^/modeller/"
+    },
+    {
+      "name": "Leapmotor",
+      "url": "https://leapmotor.no/",
+      "pattern": "^/modeller/"
+    },
+    {
+      "name": "Maxus",
+      "url": "https://maxus.no/",
+      "pattern": "^/modeller/"
+    },
+    {
+      "name": "MG",
+      "url": "https://www.mgmotors.no/",
+      "pattern": "^/model/"
+    },
+    {
+      "name": "NIO",
+      "url": "https://www.nio.com/no_NO",
+      "pattern": "^/no_NO/[a-z]+[0-9]"
+    },
+    {
+      "name": "Seres",
+      "url": "https://www.seresnorge.no/",
+      "pattern": "^/modeller/"
+    },
+    {
+      "name": "Voyah",
+      "url": "https://www.voyah.no/",
+      "pattern": "^/voyah-[^/]+$"
+    },
+    {
+      "name": "Zeekr",
+      "url": "https://www.zeekr.eu/nb-no",
+      "pattern": "^/nb-no/models/"
+    },
+    {
+      "name": "Bilia XPENG",
+      "url": "https://www.bilia.no/biler/xpeng/",
+      "pattern": "^/biler/xpeng/biler/"
+    },
+    {
+      "name": "Bilia BMW",
+      "url": "https://www.bilia.no/biler/bmw/",
+      "pattern": "^/biler/bmw/bilmodeller/elbiler/[^/]+$"
+    },
+    {
+      "name": "Bilia Volvo",
+      "url": "https://www.bilia.no/biler/volvo/",
+      "pattern": "^/biler/volvo/bilmodeller/[^/]+$"
+    },
+    {
+      "name": "Bilia MINI",
+      "url": "https://www.bilia.no/biler/mini/",
+      "pattern": "^/biler/mini/bilmodeller/[^/]+$"
+    },
+    {
+      "name": "Mobile",
+      "url": "https://mobile.no/nybil/personbil/",
+      "pattern": "^/nybil/personbil/[^/]+/[^/]+$",
+      "subpages": "^/nybil/personbil/[^/]+/[^/]+/[^/]+$"
+    }
+  ],
+  "news": [
+    "https://elbil.no/feed/",
+    "https://mobile.no/rss/nyheter/",
+    "https://www.motor.no/nybil",
+    "https://www.bilnorge.no/tag/nye_biler"
+  ]
+}

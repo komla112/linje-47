@@ -8,8 +8,9 @@ const seedImages = new Set([...approvedStaticMedia,...imagePaths(seed)]);
 
 export async function loadLive(db) {
   if (!db) return publicMediaCatalog(seed,approvedStaticMedia);
-  const row = await db.prepare('SELECT live_catalog FROM guide_state WHERE id = 1').first();
+  const row = await db.prepare('SELECT live_catalog, last_published FROM guide_state WHERE id = 1').first();
   const data = row?.live_catalog ? JSON.parse(row.live_catalog) : seed;
+  if (row?.live_catalog && row.last_published) data.publishedAt = row.last_published;
   const uploads = await matchingUploads(db,imagePaths(data));
   const publicImages = new Set([...approvedStaticMedia,...uploads.filter(row=>mediaPermissions.includes(row.permission)).map(row=>row.path)]);
   return publicMediaCatalog(data,publicImages);
@@ -30,7 +31,7 @@ export async function loadEditor(db) {
 export async function updateEditor(db, expected, data, publish) {
   if (typeof expected !== 'string' || !expected) return null;
   const now = new Date().toISOString();
-  const content = publish ? {...data,updated:today()} : data;
+  const content = publish ? {...data,updated:today(),publishedAt:now} : data;
   const serialized = JSON.stringify(content);
   const revision = crypto.randomUUID();
   const result = await db.prepare(

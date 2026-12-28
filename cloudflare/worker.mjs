@@ -4,12 +4,40 @@ import { errorPage, getPagePaths, publicCatalog, renderPage, schema } from '../s
 import { validateCatalog } from '../src/catalog.mjs';
 import { approvedStaticMedia, imagePaths, mediaPermissions } from '../src/media.mjs';
 import { esc } from '../public/view.js';
+import { mobileCatalog } from '../src/mobile-catalog.mjs';
 
 const noStore = {'Cache-Control':'no-store'};
 const publicData = {'Access-Control-Allow-Origin':'*','Cache-Control':'no-cache'};
 const responseHeaders = {'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'};
 const html = (text,status=200,headers={}) => new Response(text,{status,headers:{...responseHeaders,...headers,'Content-Type':'text/html; charset=utf-8'}});
 const json = (value,status=200,headers=noStore) => Response.json(value,{status,headers:{...responseHeaders,...headers}});
+const appId = 'no.bilkjopsguide.app';
+
+function appAssociation(request, env, apple) {
+  const team = env.BILGUIDE_APPLE_TEAM_ID;
+  const fingerprints = String(env.BILGUIDE_PLAY_CERT_SHA256 ?? '').split(',')
+    .map(value=>value.trim().toUpperCase()).filter(value=>/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(value));
+  const body = apple ? /^[A-Z0-9]{10}$/.test(team ?? '') && {
+    applinks:{details:[{appIDs:[team+'.'+appId],components:[{'/':'/biler/*'},{'/':'/sammenlign/'}]}]}
+  } : fingerprints.length && [{
+    relation:['delegate_permission/common.handle_all_urls'],
+    target:{namespace:'android_app',package_name:appId,sha256_cert_fingerprints:[...new Set(fingerprints)]}
+  }];
+  const headers = {...responseHeaders,'Content-Type':'application/json','Cache-Control':'public, max-age=300'};
+  if (!body) return new Response(null,{status:404,headers:{...headers,...noStore}});
+  return new Response(request.method==='HEAD' ? null : JSON.stringify(body),{headers});
+}
+
+async function catalogResponse(request, data) {
+  const body = JSON.stringify(data);
+  const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(body));
+  const etag = '"' + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,'0')).join('') + '"';
+  const headers = {...responseHeaders,...publicData,ETag:etag,'Content-Type':'application/json; charset=utf-8',
+    'X-Bilguide-Catalog-Published':data.publishedAt};
+  const tags = request.headers.get('If-None-Match')?.split(',').map(tag=>tag.trim().replace(/^W\//,''));
+  if (tags?.includes(etag) || tags?.includes('*')) return new Response(null,{status:304,headers});
+  return new Response(request.method==='HEAD' ? null : body,{headers});
+}
 
 async function readLimited(request,limit) {
   if (Number(request.headers.get('content-length')) > limit) throw Object.assign(new Error('Filen er for stor.'),{status:413});
@@ -81,7 +109,8 @@ function fromAssets(request,assets,path) {
 async function studio(request,url,env,authorize) {
   const path = url.pathname;
   const api = path.startsWith('/studio/api/');
-  if (!env.DB || !accessConfigured(env)) {
+  if (!env.DB) return new Response(null,{status:404,headers:noStore});
+  if (!accessConfigured(env)) {
     return api ? json({message:'Redigering krever D1 og Cloudflare Access.'},503)
       : html('<h1>Redigering krever D1 og Cloudflare Access</h1><p>Se prosjektets README for oppsett av redaktørtilgang.</p>',503,noStore);
   }
@@ -94,7 +123,7 @@ async function studio(request,url,env,authorize) {
     if (path==='/studio/api/image') return upload(request,env.DB);
     if (path!=='/studio/api/draft' && path!=='/studio/api/publish') return json({message:'Ukjent adresse.'},404);
     if (!request.headers.get('content-type')?.startsWith('application/json')) return json({message:'Forventet JSON.'},415);
-    const bytes = await readLimited(request,700_000);
+    const bytes = await readLimited(request,980_000);
     let body;
     try { body=JSON.parse(new TextDecoder().decode(bytes)); }
     catch { return json({message:'Ugyldig JSON.'},400); }
@@ -142,10 +171,15 @@ export function createWorker(authorize=hasAccess) {
         if (path.startsWith('/studio/')) return await studio(request,url,env,authorize);
         if (path==='/_studio' || path.startsWith('/_studio/')) return new Response(null,{status:404});
         if (!['GET','HEAD'].includes(request.method)) return json({message:'Metoden støttes ikke.'},405);
+        if (path==='/.well-known/apple-app-site-association') return appAssociation(request,env,true);
+        if (path==='/.well-known/assetlinks.json') return appAssociation(request,env,false);
         if (cloudPhotoPattern.test(path)) {
           return env.DB ? await uploadedImage(env.DB,path) : new Response(null,{status:404,headers:noStore});
         }
-        if (path==='/api/v1/catalog.json') return json(publicCatalog(await loadLive(env.DB)),200,publicData);
+        if (path==='/api/v1/catalog.json' || path==='/api/v1/mobile.json') {
+          const published = publicCatalog(await loadLive(env.DB));
+          return await catalogResponse(request,path.endsWith('/mobile.json') ? mobileCatalog(published) : published);
+        }
         if (path==='/api/v1/schema.json') return json(schema,200,publicData);
         if (path.startsWith('/api/')) return json({message:'Ukjent adresse.'},404);
         if (path==='/sitemap.xml') return siteMap(url,await loadLive(env.DB));

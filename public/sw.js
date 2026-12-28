@@ -6,11 +6,11 @@ const media = cachePrefix+release+'-media';
 const catalogPath = '/api/v1/catalog.json';
 const offlinePath = '/frakoblet.html';
 
-const shellFiles = [offlinePath,'/style.css','/logo.svg','/app.js','/pwa.js','/core.js','/specs.js','/view.js',
-  '/purchase.js','/purchase-view.js','/purchase-app.js','/finance-app.js','/manifest.webmanifest','/icons/app-192.png',
+const shellFiles = [offlinePath,'/style.css','/palette.css','/logo.svg','/app.js','/pwa.js','/core.js','/specs.js','/winter.js','/view.js',
+  '/purchase.js','/purchase-view.js','/purchase-app.js','/finance-app.js','/journey-backup.js','/manifest.webmanifest','/icons/app-192.png',
   '/icons/app-512.png','/icons/app-mask-512.png'];
-const warmPages = ['/','/biler/','/bilvelger/','/eierkostnad/','/sammenlign/','/finansiering/',catalogPath];
-const knownPage = /^\/(?:(?:app|biler|bilvelger|sammenlign|eierkostnad|finansiering|nyheter|kampanjer|kjopsguide|om|personvern)\/|(?:biler|nyheter)\/[a-z0-9-]+\/)?$/;
+const warmPages = ['/','/biler/','/bilvelger/','/eierkostnad/','/sammenlign/','/vintertest/','/finansiering/',catalogPath];
+const knownPage = /^\/(?:(?:app|biler|bilvelger|sammenlign|vintertest|eierkostnad|finansiering|nyheter|kampanjer|kjopsguide|om|personvern)\/|(?:biler|nyheter)\/[a-z0-9-]+\/)?$/;
 
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const assets=await caches.open(shell);
@@ -41,7 +41,17 @@ async function networkFirst(request,url) {
   const cache=await caches.open(pages);
   try {
     const response=await fetch(request,{signal:AbortSignal.timeout(6000)});
-    if (response.status>=500 && await cache.match(request)) throw new Error('Tjenesten er midlertidig utilgjengelig.');
+    const catalog = url.pathname===catalogPath;
+    const cached = catalog || response.status>=500 ? await cache.match(request) : null;
+    if (response.status>=500 && cached) throw new Error('Tjenesten er midlertidig utilgjengelig.');
+    if (catalog && cached && response.ok) {
+      const [candidate,current] = await Promise.all([catalogTime(response),catalogTime(cached)]);
+      if (!Number.isFinite(candidate) || candidate<current) {
+        const headers = new Headers(cached.headers);
+        headers.set('X-Bilguide-Retained','1');
+        return new Response(cached.body,{status:cached.status,headers});
+      }
+    }
     await remember(cache,request,response,45);
     return response;
   } catch {
@@ -53,6 +63,15 @@ async function networkFirst(request,url) {
     }
     return cached || (request.mode==='navigate' ? await caches.match(offlinePath) : null) || Response.error();
   }
+}
+
+async function catalogTime(response) {
+  const stamp = response.headers.get('X-Bilguide-Catalog-Published');
+  if (stamp) return Date.parse(stamp);
+  try {
+    const {publishedAt,updated} = await response.clone().json();
+    return Date.parse(publishedAt ?? updated);
+  } catch { return NaN; }
 }
 
 async function shellNetwork(request) {

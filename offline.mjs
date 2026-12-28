@@ -2,6 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { publicCatalog, readCatalog, root, schema } from './build.mjs';
 import { frame, home } from './public/view.js';
+import { localBundle } from './src/local-bundle.mjs';
 const output = resolve(process.argv[2] || join(root,'Bilkjopsguide.html'));
 const publicDir = join(root,'public');
 const data = publicCatalog(await readCatalog());
@@ -9,16 +10,14 @@ const originalPaths = new Set(['/logo.svg','/media/fjord.webp',...data.cars.map(
 const types = {'svg':'image/svg+xml','webp':'image/webp','png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','avif':'image/avif'};
 const dataURL = (bytes,type) => 'data:'+type+';base64,'+Buffer.from(bytes).toString('base64');
 const files = Object.fromEntries(await Promise.all([...originalPaths].map(async path=>[path,dataURL(await readFile(publicDir+path),types[path.split('.').at(-1)])])));
-const moduleNames = ['core','specs','purchase','view','purchase-view','purchase-app','finance-app','app'];
+const moduleNames = ['core','specs','purchase','winter','journey-backup','view','purchase-view','purchase-app','finance-app','app'];
 const code = Object.fromEntries(await Promise.all(moduleNames.map(async name=>[name,await readFile(join(publicDir,name+'.js'),'utf8')])));
-const style = (await readFile(join(publicDir,'style.css'),'utf8')).replace('/media/fjord.webp',files['/media/fjord.webp']);
+const palette = await readFile(join(publicDir,'palette.css'),'utf8');
+const style = (await readFile(join(publicDir,'style.css'),'utf8'))
+  .replace('@import "./palette.css";',palette)
+  .replace('/media/fjord.webp',files['/media/fjord.webp']);
 const encodeJSON = value => JSON.stringify(value).replaceAll('<','\\u003C');
-function bundle(name) {
-  const exports = [...code[name].matchAll(/^export (?:const|function) (\w+)/gm)].map(match=>match[1]);
-  const source = code[name].replace(/^import (\{[^}]+\}) from '\.\/([\w-]+)\.js';$/gm,'const $1 = modules["$2"];').replace(/^export /gm,'');
-  if (/^(?:export|import) /m.test(source)) throw new Error('Module syntax not supported by offline export: '+name);
-  return 'modules['+JSON.stringify(name)+'] = (()=>{\n'+source+'\nreturn {'+exports.join(',')+'};\n})();\n';
-}
+const bundle = name => localBundle(name,code[name],path=>path.slice(2,-3));
 const start = String.raw`
 const json = id => JSON.parse(document.getElementById('offline-'+id).textContent);
 globalThis.bilguideOfflineAssets = json('assets');
@@ -31,9 +30,9 @@ const purchase = modules['purchase-view'];
 const current = new URL(location.href);
 const route = current.searchParams.get('side') || '/';
 const paths = {
-  '/':()=>view.home(catalogData), '/biler/':()=>view.catalog(catalogData),
+  '/':()=>view.home(catalogData), '/biler/':()=>view.catalog(catalogData,{query:current.searchParams}),
   '/kampanjer/':()=>view.campaigns(catalogData), '/nyheter/':()=>view.news(catalogData),
-  '/sammenlign/':()=>view.comparePage(), '/finansiering/':()=>view.finance(), '/kjopsguide/':()=>view.guide(), '/om/':()=>view.about(catalogData),
+  '/sammenlign/':()=>view.comparePage(), '/vintertest/':()=>view.winterPage(catalogData), '/finansiering/':()=>view.finance(), '/kjopsguide/':()=>view.guide(), '/om/':()=>view.about(catalogData),
   '/bilvelger/':()=>purchase.buyerPage(), '/eierkostnad/':()=>purchase.ownershipPage(), '/app/':()=>purchase.installPage(),
   '/personvern/':()=>view.privacy()
 };

@@ -17,7 +17,7 @@ async function ok(path) {
   return response;
 }
 
-const routes=['/','/biler/?q=elroq','/bilvelger/','/kampanjer/','/nyheter/','/sammenlign/','/eierkostnad/','/finansiering/','/app/','/personvern/'];
+const routes=['/','/biler/?q=elroq','/bilvelger/','/vintertest/','/kampanjer/','/nyheter/','/sammenlign/','/eierkostnad/','/finansiering/','/app/','/personvern/','/kontakt/'];
 await Promise.all(routes.map(async path=>{
   const response=await ok(path);
   assert.match(await response.text(),/<html lang="nb">/,path);
@@ -49,7 +49,7 @@ await ok('/finance-app.js');
 const studio=await visit('/studio/');
 const studioApi=await visit('/studio/api/draft');
 const hiddenStudio=await visit('/_studio/index.html');
-const privateStatus=local?[302,303,401,403,503]:[302,303,401,403];
+const privateStatus=local?[302,303,401,403,404,503]:[302,303,401,403,404];
 assert.ok(privateStatus.includes(studio.status),'Redaktørside: '+studio.status);
 assert.ok(privateStatus.includes(studioApi.status),'Redaktør-API: '+studioApi.status);
 assert.ok([401,403,404].includes(hiddenStudio.status),'Redaktørfiler: '+hiddenStudio.status);

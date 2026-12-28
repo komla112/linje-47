@@ -5,6 +5,7 @@ import { publishedArticles } from './public/view.js';
 import { errorPage, getPagePaths, publicCatalog, renderPage, schema } from './src/site.mjs';
 import { validate } from './src/validate.mjs';
 import { stampPwa } from './src/pwa.mjs';
+import { mobileCatalog } from './src/mobile-catalog.mjs';
 export { publicCatalog, schema } from './src/site.mjs';
 
 export const root = dirname(fileURLToPath(import.meta.url));
@@ -29,8 +30,10 @@ export async function createBuild(data, target) {
     await writeFile(path,value);
   };
   await stampPwa(target,data);
+  const published = publicCatalog(data);
   await Promise.all([
-    write('api/v1/catalog.json',JSON.stringify(publicCatalog(data))+'\n'),
+    write('api/v1/catalog.json',JSON.stringify(published)+'\n'),
+    write('api/v1/mobile.json',JSON.stringify(mobileCatalog(published))+'\n'),
     write('api/v1/schema.json',JSON.stringify(schema,null,2)+'\n'),
     write('404.html',errorPage()),
     ...getPagePaths(data).map(path=>write(path.slice(1)+'index.html',renderPage(path,data)))

@@ -1,4 +1,4 @@
-import { about, articleDetail, campaigns, carDetail, catalog, comparePage, esc, finance, frame, guide, home, news, privacy, publishedArticles } from '../public/view.js';
+import { about, articleDetail, campaigns, carDetail, catalog, comparePage, contact, esc, finance, frame, guide, home, news, privacy, publishedArticles, winterPage } from '../public/view.js';
 import { articleHref, carHref, carTitle } from '../public/core.js';
 import { specs } from '../public/specs.js';
 import { buyerPage, installPage, ownershipPage } from '../public/purchase-view.js';
@@ -22,7 +22,7 @@ export const schema = {
   type:'object',
   required:['version','updated','cars','offers','articles'],
   properties:{
-    version:{const:1},updated:{type:'string',format:'date'},
+    version:{const:1},updated:{type:'string',format:'date'},publishedAt:{type:'string',format:'date-time'},
     cars:{type:'array',items:{$ref:'#/$defs/car'}},
     offers:{type:'array',items:{$ref:'#/$defs/offer'}},
     articles:{type:'array',items:{$ref:'#/$defs/article'}}
@@ -30,10 +30,11 @@ export const schema = {
   $defs:{
     car:{type:'object',properties:{
       id:{type:'string'},brand:{type:'string'},model:{type:'string'},trim:{type:'string'},
-      price:{type:'number',description:'Registrert referansepris i NOK. Aktuelle kampanjepriser er i offers.'},
+      price:{...optional('number'),description:'Registrert referansepris i NOK eller null når norsk pris avventes. Aktuelle kampanjepriser er i offers.'},
       priceType:{type:'string'},priceUntil:{...optional('string'),format:'date'},
       checked:{type:'string',format:'date'},verified:{type:'boolean'},availability:{type:'string'},
       source:{type:'string',format:'uri'},specSource:{...optional('string'),format:'uri'},serviceSource:{...optional('string'),format:'uri'},maker:{type:'string',format:'uri'},
+      dimensionsSource:{...optional('string'),format:'uri'},chargeTimeSource:{...optional('string'),format:'uri'},
       image:optional('string'),imageSource:optional('string'),note:optional('string'),
       summary:optional('string'),deliveryContext:optional('string'),
       equipmentSource:{...optional('string'),format:'uri'},equipmentChecked:{...optional('string'),format:'date'},
@@ -69,7 +70,8 @@ function record(items,definition) {
 }
 
 export function publicCatalog(data) {
-  return {version:1,updated:data.updated,cars:record(data.cars,'car'),offers:record(data.offers.filter(offer=>!offer.archived),'offer'),articles:record(publishedArticles(data),'article')};
+  return {version:1,updated:data.updated,publishedAt:data.publishedAt ?? data.updated+'T00:00:00.000Z',
+    cars:record(data.cars,'car'),offers:record(data.offers.filter(offer=>!offer.archived),'offer'),articles:record(publishedArticles(data),'article')};
 }
 
 
@@ -77,6 +79,7 @@ const primaryPages = {
   '/': [null, home],
   '/biler/': ['Finn nybil', catalog],
   '/bilvelger/': ['Bilvelger', buyerPage],
+  '/vintertest/': ['Vintertest av elbiler', winterPage],
   '/eierkostnad/': ['Eierkostnad', ownershipPage],
   '/app/': ['Installer Bilkjøpsguide', installPage],
   '/kampanjer/': ['Nybilkampanjer', campaigns],
@@ -85,7 +88,8 @@ const primaryPages = {
   '/finansiering/': ['Billånskalkulator', finance],
   '/kjopsguide/': ['Kjøpsguide', guide],
   '/om/': ['Om guiden og kildene', about],
-  '/personvern/': ['Personvern', privacy]
+  '/personvern/': ['Personvern', privacy],
+  '/kontakt/': ['Hjelp og kontakt', contact]
 };
 
 export function renderPage(path, data, options = {}) {

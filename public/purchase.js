@@ -124,14 +124,16 @@ export function campaignPreview(offer,base,selection) {
 
 export function ownershipCost(settings,car) {
   const {years,annualKm,electricityPrice,fuelPrice,depositPercent,termYears,rate,setup,monthlyFee,otherAnnual} = settings;
+  const {chargeAwayPercent=0,awayElectricityPrice} = settings;
   const {price,resalePercent,powerShare,energyUse,fuelUse,insuranceAnnual,serviceAnnual} = car;
   const valid = values=>values.every(value=>numeric(value) && value>=0);
-  if (!valid([years,annualKm,electricityPrice,fuelPrice,depositPercent,termYears,rate,setup,monthlyFee,otherAnnual,price,resalePercent,powerShare,insuranceAnnual,serviceAnnual])
+  if (!valid([years,annualKm,fuelPrice,depositPercent,termYears,rate,setup,monthlyFee,otherAnnual,price,resalePercent,powerShare,insuranceAnnual,serviceAnnual])
     || !Number.isInteger(years) || years<1 || years>15 || !Number.isInteger(termYears) || termYears<1 || termYears>15
     || powerShare>100 || resalePercent>100 || depositPercent>100 || rate>50 || price<=0) return null;
   const electricKm = annualKm*powerShare/100;
   const fuelKm = annualKm-electricKm;
-  if (electricKm>0 && !valid([energyUse]) || fuelKm>0 && !valid([fuelUse])) return null;
+  if (electricKm>0 && (!valid([energyUse,electricityPrice,chargeAwayPercent]) || chargeAwayPercent>100 || chargeAwayPercent>0 && !valid([awayElectricityPrice]))
+    || fuelKm>0 && !valid([fuelUse])) return null;
 
   const promotion = car.promotion;
   if (promotion && (depositPercent===100 || depositPercent<promotion.minDeposit)) return null;
@@ -162,7 +164,10 @@ export function ownershipCost(settings,car) {
 
   const resale = price*resalePercent/100;
   const depreciation = price-resale;
-  const yearEnergy = electricKm/100*(energyUse??0)*electricityPrice+fuelKm/100*(fuelUse??0)*fuelPrice;
+  const electricUnitCost = chargeAwayPercent>0
+    ? electricityPrice*(100-chargeAwayPercent)/100+awayElectricityPrice*chargeAwayPercent/100 : electricityPrice;
+  const yearElectricity = electricKm>0 ? electricKm/100*energyUse*electricUnitCost : 0;
+  const yearEnergy = yearElectricity+fuelKm/100*(fuelUse??0)*fuelPrice;
   const annualRunning = yearEnergy+insuranceAnnual+serviceAnnual+otherAnnual;
   const total = depreciation+interest+fees+annualRunning*years;
   const loanMonthly = financing.phases[0]?.amount ?? 0;

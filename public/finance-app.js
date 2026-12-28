@@ -1,4 +1,4 @@
-import { carHref, carOffers, carTitle, dateLabel, marketPrice, nok, pct, priceStatus } from './core.js';
+import { carHref, carOffers, carTitle, dateLabel, marketPrice, nok, pct, priceEvidence, priceProvenance } from './core.js';
 import { financingQuote, priceWithAdditions, purchaseSelection } from './purchase.js';
 import { esc } from './view.js';
 
@@ -37,7 +37,7 @@ export function bindFinance(data,byId,params) {
   const car = byId.get(params.get('bil'));
   const requestedOffer = params.get('tilbud');
   const available = car ? carOffers(data,car.id).filter(offer=>offer.kind==='Rente') : [];
-  const offer = requestedOffer ? available.find(item=>item.id===requestedOffer) : available.find(item=>item.verified) || available[0];
+  const offer = requestedOffer ? available.find(item=>item.id===requestedOffer) : available.find(item=>priceEvidence(item).verified) || available[0];
   const selection = car ? purchaseSelection(car,params) : null;
   let basePrice;
 
@@ -47,12 +47,14 @@ export function bindFinance(data,byId,params) {
       const price = marketPrice(car,data.offers);
       basePrice = price.value;
       field('price').value = field('financePrice').value = priceWithAdditions(basePrice,selection) ?? '';
-      context.push(`<a class="text-link" href="${carHref(car.id)}">${esc(carTitle(car))} · ${esc(car.trim)}</a>`,esc(priceStatus(price)));
+      context.push(`<a class="text-link" href="${carHref(car.id)}">${esc(carTitle(car))} · ${esc(car.trim)}</a>`,esc(priceProvenance(price)));
       if (selection.added) context.push('Prisen inkluderer '+nok(selection.added)+' fra valgte tilvalg, andre tillegg og eventuell ekstra levering. Bekreft at beløpene kan inngå i finansieringen.');
     }
     if (offer) {
+      const checked = priceEvidence(offer);
       context.push(`<a class="text-link" href="${esc(offer.source)}" target="_blank" rel="noopener noreferrer">Se tilbudet</a>
-        · Ut ${dateLabel(offer.end)} · ${pct(offer.effective)} effektiv rente i bankens eksempel.`);
+        · Til ${dateLabel(offer.end)} · ${pct(offer.effective)} effektiv rente i bankens eksempel.
+        ${checked.verified ? 'Sjekket hos bilmerket' : 'Vilkår må bekreftes'} ${dateLabel(offer.checked)}.`);
     } else if (requestedOffer) {
       context.push('Tilbudet er ikke aktivt. Du kan fortsatt regne med egne vilkår.');
     }

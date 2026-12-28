@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
+import { approvedStaticMedia } from '../src/media.mjs';
 import { createWorker } from '../cloudflare/worker.mjs';
 import { hasAccess } from '../cloudflare/access.mjs';
 
@@ -46,6 +47,22 @@ async function token(value = claim) {
 }
 const editorToken = await token();
 const worker = createWorker((request, env)=>hasAccess(request,env,getKeys));
+test('app links are served directly with release identity and fall back when unconfigured', async ()=>{
+  const apple = new URL('/.well-known/apple-app-site-association',origin);
+  const android = new URL('/.well-known/assetlinks.json',origin);
+  const cert = Array(32).fill('AB').join(':');
+  const env = {BILGUIDE_APPLE_TEAM_ID:'ABCDEFGHIJ',BILGUIDE_PLAY_CERT_SHA256:cert+','+cert+',invalid'};
+  const [ios,play,absent,head] = await Promise.all([
+    worker.fetch(new Request(apple),env),worker.fetch(new Request(android),env),
+    worker.fetch(new Request(android),{}),worker.fetch(new Request(apple,{method:'HEAD'}),env)
+  ]);
+  assert.equal(ios.status,200);
+  assert.equal(ios.headers.get('content-type'),'application/json');
+  assert.deepEqual((await ios.json()).applinks.details[0].appIDs,['ABCDEFGHIJ.no.bilkjopsguide.app']);
+  assert.deepEqual((await play.json())[0].target.sha256_cert_fingerprints,[cert]);
+  assert.equal(absent.status,404);
+  assert.equal(await head.text(),'');
+});
 const ASSETS = {
   async fetch(request) {
     const url = new URL(typeof request === 'string' ? request : request.url || request.href);
@@ -80,7 +97,25 @@ test('Worker serves catalog search, normal routes and API with no admin exposure
   assert.equal(catalog.headers.get('access-control-allow-origin'),'*');
   const listing=await catalog.json();
   assert.ok(listing.cars.some(car=>car.serviceMonths===24));
-  assert.ok(listing.cars.every(car=>car.image===null && car.imageSource===null));
+  // Nye modeller uten godkjent illustrasjon skal fungere uten bildefil.
+  const pictured = new Map();
+  const withoutImage = new Set();
+  for (const car of listing.cars) {
+    const model = car.brand+' '+car.model;
+    if (car.image === null) {
+      withoutImage.add(model);
+      continue;
+    }
+    assert.ok(approvedStaticMedia.has(car.image), 'Missing approved image for '+car.id);
+    if (pictured.has(car.image)) assert.equal(pictured.get(car.image),model);
+    pictured.set(car.image,model);
+  }
+  assert.ok(pictured.size >= 116);
+  for (const model of pictured.values()) assert.ok(!withoutImage.has(model),model);
+  for (const path of approvedStaticMedia) {
+    if (path.startsWith('/media/modell-')) assert.ok(pictured.has(path),path);
+  }
+  assert.match(markup,/src="\/media\/modell-mg-mg4-urban.webp"/);
   assert.equal(listing.articles.find(article=>article.id==='kampanjerente-eller-rabatt').image,'/media/fjord.webp');
   assert.doesNotMatch(markup,/\/media\/car-\d+\.webp/);
   assert.equal((await visit('/_studio/index.html')).status,404);
@@ -101,7 +136,8 @@ test('public deployment serves the seed catalog with no database binding',async(
   assert.equal(result.status,200);
   const listing=await result.json();
   assert.ok(listing.cars.length>0);
-  assert.equal((await request('/studio/')).status,503);
+  assert.equal((await request('/studio/')).status,404);
+  assert.equal((await request('/studio/api/draft')).status,404);
   assert.equal((await request('/media/opplastet-1234567890abcdef12345678.png')).status,404);
 });
 

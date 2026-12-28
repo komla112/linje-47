@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">Bilkjøpsguide</string>
+    <string name="search">Finn bil</string>
+    <string name="saved">Lagrede biler</string>
+    <color name="paper">#F1F6F8</color>
+    <color name="icon_background">#B44224</color>
+    <color name="navigation_background">#0B3443</color>
+    <color name="system_accent">#006657</color>
+    <bool name="light_status_bar">true</bool>
+    <style name="BaseGuideTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/navigation_background</item>
+        <item name="android:colorAccent">@color/system_accent</item>
+    </style>
+    <style name="GuideTheme" parent="BaseGuideTheme" />
+</resources>

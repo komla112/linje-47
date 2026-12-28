@@ -1,11 +1,18 @@
-import { articleHref, carHref, carOffers, carTitle, catalogFilters, dateLabel, listResults, marketPrice, measure, nok, pageSize, pct, priceStatus } from './core.js';
-import { specs } from './specs.js';
+import { articleHref, carHref, carOffers, carTitle, catalogFilters, catalogHighlights, comparisonFacts, dateLabel, listResults, marketPrice, measure, nok, pageSize, pct, priceEvidence, priceProvenance, priceStatus } from './core.js';
+import { catalogHighlightFor, specs } from './specs.js';
 import { campaignPreview, maxPurchaseAddition, priceWithAdditions, purchaseLoanLink, purchaseSelection } from './purchase.js';
+import { differentWinterConditions, winterResult, winterTestFor, winterTests } from './winter.js';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const e = esc;
 const asset = path => globalThis.bilguideOfflineAssets?.[path] || path;
 const paths = {
+ home:'<path d="m3 11 9-7 9 7m-16-1v10h14V10m-9 10v-6h4v6"/>',
+ news:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h5"/>',
+ plus:'<path d="M5 12h14M12 5v14"/>',
+ boot:'<rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V4h6v3m-7 0v13m8-13v13"/>',
+ tow:'<path d="M3 16V6h13v10H9m-6 0h2m11 0h5v-2"/><circle cx="7" cy="16" r="2.4"/>',
+ wallet:'<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M21 10h-6a2 2 0 0 0 0 5h6M5 5l11-3 1 3"/>',
  search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
  heart:'<path d="M20.8 8.7c0 4-4.4 7.6-8.8 10.4-4.4-2.8-8.8-6.4-8.8-10.4a4.8 4.8 0 0 1 8.8-2.6 4.8 4.8 0 0 1 8.8 2.6Z"/>',
  compare:'<path d="M5 19V9m7 10V5m7 14v-6"/><path d="M3 19h18"/>',
@@ -27,118 +34,227 @@ const paths = {
 export const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ''}</svg>`;
 export const logo = (href = '/') => `<a class="brand" href="${href}" aria-label="Bilkjøpsguide – forsiden"><img src="${asset('/logo.svg')}" alt="" width="34" height="34"><span>Bilkjøpsguide</span></a>`;
 export const external = (href, label) => `<a class="text-link" href="${e(href)}" target="_blank" rel="noopener noreferrer">${e(label)} ${icon('external',15)}</a>`;
-export const navItems = [['/biler/','Finn bil'],['/bilvelger/','Bilvelger'],['/eierkostnad/','Eierkostnad'],['/kampanjer/','Kampanjer'],['/nyheter/','Nyheter']];
+export const navItems = [['/biler/','Finn bil'],['/bilvelger/','Bilvelger'],['/vintertest/','Vintertest'],['/eierkostnad/','Eierkostnad'],['/kampanjer/','Kampanjer'],['/nyheter/','Nyheter']];
 const mobileNav = [
-  {href:'/biler/',label:'Finn bil',symbol:'search',matches:route=>route==='/' || route.startsWith('/bilvelger/') || route.startsWith('/biler/')},
-  {href:'/biler/?saved=1',label:'Lagrede',symbol:'heart',matches:()=>false},
-  {href:'/sammenlign/',label:'Sammenlign',symbol:'compare',matches:route=>route.startsWith('/sammenlign/')},
-  {href:'/eierkostnad/',label:'Kostnad',symbol:'tag',matches:route=>route.startsWith('/eierkostnad/') || route.startsWith('/finansiering/')}
+  ['/biler/','Finn bil','search'],
+  ['/biler/?saved=1','Lagrede','heart','dock-heart'],
+  ['/sammenlign/','Sammenlign','compare','dock-compare'],
+  ['/eierkostnad/','Kostnad','wallet']
 ];
+const menuGroups = [
+  ['Velg bil', [
+    ['/','Forside','home'], ['/biler/','Finn bil','search'], ['/bilvelger/','Bilvelger','sliders'],
+    ['/biler/?saved=1','Lagrede biler','heart'], ['/sammenlign/','Sammenlign','compare'], ['/vintertest/','Vintertest','range'], ['/kampanjer/','Kampanjer','tag']
+  ]],
+  ['Kjøp og kostnad', [
+    ['/eierkostnad/','Eierkostnad','wallet'], ['/finansiering/','Lånekalkulator','wallet'],
+    ['/kjopsguide/','Kjøpsguide','info'], ['/nyheter/','Nyheter','news']
+  ]]
+];
+function currentLink(path, href, related=false) {
+  if (path===href) return ' aria-current="page"';
+  if (related || href!=='/' && path.startsWith(href)) return ' aria-current="location"';
+  return '';
+}
 export function frame(page, body) {
+  const dockParent = {'/bilvelger/':'/biler/','/finansiering/':'/eierkostnad/'}[page.path];
   return `<a class="skip" href="#hovedinnhold">Til hovedinnhold</a>
-  <header class="header"><div class="wrap header-inner">${logo()}<button class="icon-button mobile-menu" id="menu-button" type="button" aria-label="Åpne meny" aria-expanded="false" aria-controls="nav">${icon('menu')}</button><nav id="nav" class="nav" aria-label="Hovedmeny">${navItems.map(([url,label]) => '<a href="' + url + '"' + (page.path.startsWith(url) ? ' aria-current="page"' : '') + '>' + label + '</a>').join('')}</nav>
-  <div class="header-actions"><a class="icon-button saved-nav" href="/biler/?saved=1" aria-label="Favoritter" title="Favoritter">${icon('heart')}<span id="fav-count" class="count-badge" hidden></span></a><a class="button compact light" href="/sammenlign/">${icon('compare',18)} <span>Sammenlign</span><span id="compare-count" hidden></span></a></div></div></header>
-  <div id="offline-indicator" class="offline-indicator" role="status" hidden>Frakoblet. Viser lagret innhold.</div><main id="hovedinnhold">${body}</main>
-  <footer class="footer"><div class="wrap footer-inner">${logo()}<nav aria-label="Bunnmeny"><a href="/om/">Om guiden og kildene</a><a href="/finansiering/">Lånekalkulator</a><a href="/kjopsguide/">Kjøpsguide</a><a href="/app/">Installer appen</a><a href="/personvern/">Personvern</a></nav><small>Norsk nybilguide · Priser i NOK</small></div></footer>
-  <nav class="mobile-dock" aria-label="Hurtignavigasjon">${mobileNav.map(item=>'<a href="'+item.href+'"'+(item.matches(page.path)?' aria-current="page"':'')+'>'+icon(item.symbol,20)+'<span>'+item.label+'</span></a>').join('')}</nav>
+  <header class="header"><div class="wrap header-inner">${logo()}
+  <nav class="nav" aria-label="Hovedmeny">${navItems.map(([url,label])=>'<a href="'+url+'"'+currentLink(page.path,url)+'>'+label+'</a>').join('')}</nav>
+  <div class="header-actions"><a class="icon-button saved-nav" href="/biler/?saved=1" aria-label="Favoritter" title="Favoritter">${icon('heart')}<span id="fav-count" class="count-badge" hidden></span></a><a class="button compact light" href="/sammenlign/"${currentLink(page.path,'/sammenlign/')}>${icon('compare',18)} <span>Sammenlign</span><span id="compare-count" hidden></span></a></div>
+  <button class="button light mobile-menu" type="button" data-open-menu aria-haspopup="dialog" aria-controls="site-menu" hidden>${icon('menu',19)}<span>Meny</span></button></div></header>
+  <div id="offline-indicator" class="offline-indicator" role="status" hidden>Frakoblet. Viser lagret innhold.</div>
+  <nav class="mobile-dock" aria-label="Hurtignavigasjon">${mobileNav.map(([href,label,symbol,count])=>'<a href="'+href+'"'+currentLink(page.path,href,href===dockParent)+'>'+icon(symbol,20)+'<span>'+label+'</span>'+(count?'<span class="count-badge" id="'+count+'" hidden></span>':'')+'</a>').join('')}
+    <button type="button" data-open-menu aria-haspopup="dialog" aria-controls="site-menu" hidden>${icon('menu',20)}<span>Meny</span></button>
+  </nav>
+  <main id="hovedinnhold" tabindex="-1">${body}</main>
+  <footer class="footer"><div class="wrap footer-inner">${logo()}<nav aria-label="Bunnmeny"><a href="/om/">Om guiden og kildene</a><a href="/finansiering/">Lånekalkulator</a><a href="/kjopsguide/">Kjøpsguide</a><a href="/app/">Installer appen</a><a href="/kontakt/">Hjelp og kontakt</a><a href="/personvern/">Personvern</a></nav><small>Norsk nybilguide · Priser i NOK</small></div></footer>
+  <dialog class="site-menu" id="site-menu" aria-labelledby="site-menu-title">
+    <div class="site-menu-header"><h2 id="site-menu-title">Meny</h2><button class="icon-button light" type="button" id="close-menu" aria-label="Lukk meny" autofocus>${icon('close')}</button></div>
+    <nav class="site-menu-links" aria-label="Alle sider">${menuGroups.map(([heading,links])=>
+      '<section><h3>'+heading+'</h3><ul>'+links.map(([href,label,symbol])=>
+      '<li><a href="'+href+'"'+currentLink(page.path,href)+'>'+icon(symbol,19)+'<span>'+label+'</span></a></li>').join('')+'</ul></section>').join('')}
+      <div class="site-menu-meta"><a href="/om/"${currentLink(page.path,'/om/')}>Om guiden</a><a href="/app/"${currentLink(page.path,'/app/')}>Installer appen</a><a href="/personvern/"${currentLink(page.path,'/personvern/')}>Personvern</a></div>
+    </nav>
+  </dialog>
   <div id="compare-tray" class="compare-tray" hidden></div><div id="toast" class="toast" role="status" aria-live="polite"></div>`;
 }
 export function breadcrumb(...items) {
   return `<nav class="crumb" aria-label="Brødsmule">${[['/','Forside'], ...items].map(([href,label],i) => (i ? '<span aria-hidden="true">/</span>' : '') + (href ? '<a href="' + href + '">' + e(label) + '</a>' : '<span aria-current="page">' + e(label) + '</span>')).join('')}</nav>`;
 }
+const illustrated = car => car.image?.startsWith('/media/modell-');
 export function carImage(car, className = '', eager = false) {
-  return car.image ? `<img class="${className}" src="${e(asset(car.image))}" alt="${e(carTitle(car))}" width="800" height="450" loading="${eager ? 'eager' : 'lazy'}" decoding="async">` : `<div class="car-placeholder ${className}" aria-hidden="true">${icon('car',62)}</div>`;
+  return car.image ? `<img class="${className}" src="${e(asset(car.image))}" alt="${illustrated(car)?'Illustrasjon av ':''}${e(carTitle(car))}" width="800" height="400" loading="${eager ? 'eager' : 'lazy'}" decoding="async">` : `<div class="car-placeholder ${className}" aria-hidden="true">${icon('car',62)}</div>`;
 }
-export function carCard(car, data, eager = false) {
+function carHighlight(car, key, price) {
+  const highlight=catalogHighlightFor(car,key,price);
+  if (!highlight) return '';
+  const {label,value,note,test,exact,measuredCharge}=highlight;
+  const otherCar=key==='winter' && !exact && test?.carId;
+  const link=test && (key==='winter' || key==='charge' && measuredCharge)
+    ? `<a class="text-link" href="${carHref(otherCar || car.id)}#vintertest">${otherCar?'Se testet utgave':'Se vintertesten'}</a>`
+    : key==='charge' && car.chargeTimeSource ? external(car.chargeTimeSource,'Kilde for ladetid') : '';
+  return `<dl class="car-highlight"><div><dt>${e(label)}</dt><dd><strong>${e(value)}</strong>${note?`<small>${e(note)}</small>`:''}${link}</dd></div></dl>`;
+}
+
+function extraFacts(car,priority) {
+  const facts=[
+    [car.batteryBasis==='Netto'?'Batteri netto':car.batteryBasis==='Brutto'?'Batteri brutto':'Batteri',car.battery,'kWh'],
+    ['Lading 10–80 %',car.chargeMinutes,'min'],
+    ['Seter',car.seats,''],
+    ['Bagasjerom',priority==='space'?null:car.boot,'l'],
+    ['Tilhengervekt',priority==='towing'?null:car.tow,'kg'],
+    ['Effekt',car.power,'hk']
+  ].filter(([,value])=>value!=null).slice(0,4);
+  if (!facts.length) return car.summary ? '<p class="note">'+e(car.summary)+'</p>' : '';
+  return '<dl class="extra-facts">'+facts.map(([label,value,unit])=>
+    '<div><dt>'+label+'</dt><dd>'+e(unit?measure(value,unit):value)+'</dd></div>').join('')+'</dl>';
+}
+
+export function carCard(car, data, eager = false, priority = 'price', extra = '', highlight = '') {
   const price = marketPrice(car, data.offers);
   const offers = carOffers(data,car.id);
   const rate = offers.find(o => o.kind === 'Rente');
+  const variant = e(carTitle(car)+' '+car.trim);
+  const electric = ['Elbil','Ladbar hybrid'].includes(car.fuel);
+  const facts = [
+    electric ? ['range','Rekkevidde',measure(car.range,'km'),'Elektrisk rekkevidde (WLTP)'] : ['range','Forbruk',measure(car.fuelUse,'l/100 km'),'Drivstofforbruk (WLTP)'],
+    ['drive','Drivhjul',car.drive],
+    electric ? ['charge','Hurtiglading',measure(car.charging,'kW'),'Maks hurtiglading (DC)'] : ['car','Bagasjerom',measure(car.boot,'l')]
+  ];
+  if (priority==='space') facts[2]=['boot','Bagasjerom',measure(car.boot,'l')];
+  if (priority==='towing') facts[2]=['tow','Tilhenger',measure(car.tow,'kg'),'Tilhengervekt med brems'];
   return `<article class="car-card">
-    <div class="car-media${car.image?'':' car-media-compact'}">${car.image ? '<a href="'+carHref(car.id)+'" tabindex="-1" aria-hidden="true">'+carImage(car,'cover',eager)+'</a>' : ''}
-    ${rate ? '<span class="badge rate-badge">' + e(pct(rate.rate)) + ' kampanjerente</span>' : price.label === 'Kampanjepris' ? '<span class="badge rate-badge">Kampanjepris</span>' : ''}
-    <button type="button" class="icon-button favorite" data-fav="${car.id}" aria-label="Lagre ${e(carTitle(car))} som favoritt" aria-pressed="false">${icon('heart',19)}</button></div>
-    <div class="card-content"><div class="car-kicker">${e(car.brand.toUpperCase())} <span>·</span> ${e(car.fuel)}</div>
+    ${car.image ? '<a class="car-media" href="'+carHref(car.id)+'" tabindex="-1" aria-hidden="true">'+carImage(car,'cover',eager)+(illustrated(car)?'<span>Illustrasjon</span>':'')+'</a>' : ''}
+    <div class="card-content">
+    <div class="car-kicker">${icon('car',18)} ${e(car.body)} · ${e(car.fuel)}${car.availability==='Oppført for salg'?'':' · '+e(car.availability)}</div>
+    <button type="button" class="icon-button favorite" data-fav="${car.id}" aria-label="Lagre ${variant} som favoritt" aria-pressed="false">${icon('heart',20)}</button>
     <h3><a href="${carHref(car.id)}">${e(carTitle(car))}</a></h3><p class="trim">${e(car.trim)}</p>
-    <div class="card-price"><strong>${price.value == null ? 'Pris avventes' : e(nok(price.value))}</strong><span>${price.value == null ? '' : e(price.verified ? price.label : priceStatus(price))}</span></div>
-    <div class="mini-facts"><span title="Elektrisk rekkevidde (WLTP)">${icon('range',18)} ${e(measure(car.range,'km'))}</span><span title="Drivhjul">${icon('drive',17)} ${{Forhjulstrekk:'Forhjulstrekk',Bakhjulsdrift:'Bakhjulsdrift',Firehjulstrekk:'Firehjulstrekk'}[car.drive]}</span><span title="${car.fuel==='Elbil' || car.fuel==='Ladbar hybrid' ? 'Maks hurtiglading (DC)' : 'Drivstofforbruk (WLTP)'}">${icon('charge',16)} ${e(car.fuel==='Elbil' || car.fuel==='Ladbar hybrid' ? measure(car.charging,'kW') : measure(car.fuelUse,'l/100 km'))}</span></div>
-    <div class="card-actions"><a class="button light small" href="${carHref(car.id)}">Se bilen</a><button class="button subtle small" type="button" data-compare="${car.id}" aria-pressed="false">${icon('compare',17)} Sammenlign</button></div></div></article>`;
+    ${highlight==='price' ? '' : `<div class="card-price"><strong>${price.value == null ? 'Pris avventes' : e(nok(price.value))}</strong>
+      <span>${price.value == null ? '' : e(price.verified ? price.label+' · '+priceStatus(price) : priceStatus(price))}</span>
+      ${rate ? '<span class="badge rate-badge">'+e(pct(rate.rate))+' kampanjerente</span>' : ''}</div>`}
+    ${carHighlight(car,highlight,price)}${highlight==='price' && rate?'<p class="car-highlight-rate"><span class="badge rate-badge">'+e(pct(rate.rate))+' kampanjerente</span></p>':''}
+    ${car.image?'':extraFacts(car,priority)}
+    <dl class="mini-facts">${facts.map(([symbol,label,value,title])=>`<div title="${title||label}"><dt>${icon(symbol,15)} ${label}</dt><dd>${e(!value||value==='–'?'Ukjent':value)}</dd></div>`).join('')}</dl>
+    <div class="card-actions"><a class="button light small" href="${carHref(car.id)}">Se bilen<span class="visually-hidden"> ${variant}</span> ${icon('arrow',16)}</a><button class="button subtle small" type="button" data-compare="${car.id}" aria-label="Sammenlign ${variant}" aria-pressed="false">${icon('compare',17)} <span data-compare-label>Sammenlign</span></button></div>${extra}</div></article>`;
 }
 const shortcutLinks = [
-  ['/biler/?price=350000','Under 350 000 kr','tag'],
+  ['/biler/?price=350000','Maks 350 000 kr','wallet'],
   ['/biler/?drive=Firehjulstrekk','Firehjulstrekk','drive'],
   ['/biler/?range=450','Minst 450 km','range'],
-  ['/biler/?rate=1','Med kampanjerente','charge']
+  ['/biler/?rate=1','Kampanjerente','tag']
 ];
 export function home(data) {
   const featured = listResults(data,{}).cars.slice(0,3);
   const brands = new Set(data.cars.map(car=>car.brand)).size;
   return `<section class="wrap hero" aria-labelledby="home-title">
-  <div class="hero-copy">
-    <h1 id="home-title">Finn din<br>neste nybil.</h1>
-    <p class="hero-desc">Sammenlign biler, sjekk kampanjer og se hva bilen vil koste deg hver måned.</p>
-    <form class="hero-search" action="/biler/" method="get" role="search">
-      <label class="visually-hidden" for="hero-q">Søk etter bilmerke, modell eller variant</label>${icon('search',21)}
-      <input id="hero-q" name="q" type="search" placeholder="Merke, modell eller variant" maxlength="160">
-      <button class="button dark" type="submit">Søk ${icon('arrow',17)}</button>
-    </form>
-    <div class="hero-shortcuts" aria-label="Hurtigfiltre">${shortcutLinks.map(([url,label,symbol])=>'<a href="'+url+'">'+icon(symbol,16)+e(label)+'</a>').join('')}</div>
-    <a class="text-link hero-chooser" href="/bilvelger/">Hjelp meg å velge bil ${icon('arrow',17)}</a>
-  </div>
   <figure class="hero-figure"><img src="${asset('/media/fjord.webp')}" alt="" width="1840" height="736" fetchpriority="high"><figcaption>Illustrasjonsbilde</figcaption></figure>
+  <div class="hero-copy">
+    <h1 id="home-title">Finn din<br>neste nybil<span>.</span></h1>
+    <p class="hero-desc">Sammenlign pris, rekkevidde og hva bilen koster å eie.</p>
+    <form class="hero-search" action="/biler/" method="get" role="search" aria-label="Søk i biloversikten">
+      <label class="visually-hidden" for="hero-q">Søk etter bilmerke, modell eller variant</label>${icon('search',21)}
+      <input id="hero-q" aria-controls="suggestions" name="q" type="search" placeholder="Merke eller modell" autocomplete="off" enterkeyhint="search" maxlength="160">
+      <button class="button dark" type="submit">Søk ${icon('arrow',17)}</button>
+      <div id="suggestions" role="region" aria-label="Søkeforslag" hidden></div>
+      <span class="visually-hidden" id="hero-search-status" role="status"></span>
+    </form>
+    <div class="hero-actions"><a class="hero-chooser" href="/bilvelger/">${icon('sliders',17)} <span>Hjelp meg å velge bil</span> ${icon('arrow',16)}</a>
+    <a class="hero-chooser" href="/vintertest/">${icon('range',17)} <span>Se vintertester</span> ${icon('arrow',16)}</a></div>
+  </div>
   </section>
-  <div class="wrap scope-inner"><span><strong>${data.cars.length}</strong> bilvarianter</span><span><strong>${brands}</strong> merker</span><a href="/om/">Oppdatert ${dateLabel(data.updated)} ${icon('arrow',15)}</a></div>
-  <section class="wrap section"><div class="section-heading"><div><h2>Utforsk nybiler</h2></div><a class="button light" href="/biler/">Se alle biler ${icon('arrow',18)}</a></div>
-    <div class="cards" id="featured-cars">${featured.map(car=>carCard(car,data,true)).join('')}</div></section>
-  <section class="wrap section"><div class="route-grid">
-    <a class="route-tile" href="/kampanjer/"><span class="route-icon">${icon('tag',24)}</span><h3>Kampanjer</h3><p>Sammenlign kontantrabatt, renter og vilkår.</p>${icon('arrow',19)}</a>
-    <a class="route-tile" href="/eierkostnad/"><span class="route-icon">${icon('compare',24)}</span><h3>Eierkostnad</h3><p>Regn på finansiering, verditap og utgifter i bruk.</p>${icon('arrow',19)}</a>
-    <a class="route-tile" href="/kjopsguide/"><span class="route-icon">${icon('info',24)}</span><h3>Kjøpsguide</h3><p>Se hva du bør sjekke før du velger bil.</p>${icon('arrow',19)}</a>
-  </div></section>
+  <nav class="wrap hero-shortcuts" aria-label="Hurtigfiltre for bilsøk">${shortcutLinks.map(([url,label,symbol])=>'<a href="'+url+'">'+icon(symbol,17)+e(label)+'</a>').join('')}</nav>
+  <section class="wrap section home-models"><div class="section-heading"><div><h2>Utforsk nybiler</h2><p>${data.cars.length} bilvarianter fra ${brands} merker</p></div><a class="button light" href="/biler/">Se alle biler ${icon('arrow',18)}</a></div>
+    <div class="cards" id="featured-cars">${featured.map((car,index)=>carCard(car,data,index===0)).join('')}</div>
+    <a class="catalog-freshness" href="/om/">${icon('calendar',16)} Oppdatert ${dateLabel(data.updated)} ${icon('arrow',15)}</a></section>
+  <div class="wrap section"><div class="route-grid">
+    <a class="route-tile" data-topic="campaign" href="/kampanjer/"><span class="route-icon">${icon('tag',24)}</span><h3>Kampanjer</h3><p>Sammenlign kontantrabatt, renter og vilkår.</p>${icon('arrow',19)}</a>
+    <a class="route-tile" data-topic="cost" href="/eierkostnad/"><span class="route-icon">${icon('compare',24)}</span><h3>Eierkostnad</h3><p>Regn på finansiering, verditap og utgifter i bruk.</p>${icon('arrow',19)}</a>
+    <a class="route-tile" data-topic="guide" href="/kjopsguide/"><span class="route-icon">${icon('info',24)}</span><h3>Kjøpsguide</h3><p>Se hva du bør sjekke før du velger bil.</p>${icon('arrow',19)}</a>
+  </div></div>
   <section class="wrap section"><div class="section-heading"><div><h2>Siste nytt</h2></div><a class="button light" href="/nyheter/">Se alle artikler ${icon('arrow',18)}</a></div><div class="cards">${publishedArticles(data).slice(0,3).map(articleCard).join('')}</div></section>`;
 }
 export const option = (value,label = value, selected = '') => `<option value="${e(value)}"${String(value) === String(selected) ? ' selected' : ''}>${e(label)}</option>`;
 export const select = (name,label,items,zero) => `<label>${e(label)}<select name="${name}">${option('',zero)}${items.map(item=>Array.isArray(item) ? option(item[0],item[1]) : option(item)).join('')}</select></label>`;
 const numberFilter = (name,label,placeholder,max,items=[]) => `<label>${label}<input type="number" name="${name}" min="1" max="${max}" placeholder="${placeholder}" inputmode="numeric" ${items.length?'list="values-'+name+'"':''}></label>${items.length?'<datalist id="values-'+name+'">'+items.map(item=>option(item)).join('')+'</datalist>':''}`;
+const quickFilters = [
+  ['fuel','Elbil','Elbil','charge'],
+  ['price','400000','Maks 400 000 kr','wallet'],
+  ['drive','Firehjulstrekk','Firehjulstrekk','drive'],
+  ['availability','Kommende','Kommende biler','calendar'],
+  ['offer','1','Kampanje','tag']
+];
 export function catalog(data,{query}={}) {
   const filters = catalogFilters(Object.fromEntries(query || []));
   const results = listResults(data,filters);
   const unique = key => [...new Set(data.cars.map(c=>c[key]))].sort((a,b)=>a.localeCompare(b,'nb'));
-  return `<section class="wrap page-head">${breadcrumb([null,'Finn bil'])}<h1>Finn nybil</h1><p>Søk etter en modell, eller filtrer etter det du trenger i bilen.</p></section>
+  const savedOnly = filters.saved==='1';
+  return `<section class="wrap page-head" id="catalog-heading">${breadcrumb([null,savedOnly?'Lagrede biler':'Finn bil'])}<h1>${savedOnly?'Lagrede biler':'Finn nybil'}</h1></section>
   <div class="wrap catalog-layout">
-  <aside class="filters panel"><div class="filter-head"><h2>${icon('sliders',19)} Filtre</h2><button type="reset" class="plain" form="filters">Nullstill</button></div>
+  <aside class="filters panel" aria-label="Bilsøk og filtre">
+    <div class="filter-head"><h2>${icon('sliders',19)} Filtre</h2><button type="button" class="plain reset-options" data-reset-options hidden>Nullstill filtre</button></div>
     <form id="filters" action="/biler/" method="get">
-    <label>Søk<input type="search" name="q" value="${e(filters.q)}" placeholder="Merke, modell eller variant" maxlength="160"></label>
-    <button class="button light mobile-filter" type="button" id="mobile-filter" aria-controls="filter-options" aria-expanded="false" hidden>${icon('sliders',19)} <span>Vis filtre</span></button>
-    <div class="filter-options" id="filter-options">
-    ${numberFilter('price','Makspris (kr)','For eksempel 350 000',25000000,[250000,300000,350000,400000,500000,650000,1000000])}
+    <div class="filter-search">
+      <label><span>Søk etter bil</span><input type="search" name="q" value="${e(filters.q)}" placeholder="Merke eller modell" maxlength="160"></label>
+      <button class="button light mobile-filter" type="button" id="mobile-filter" aria-haspopup="dialog" aria-controls="filter-options" hidden>${icon('sliders',19)} <span>Filtre</span></button>
+    </div>
+    <div id="desktop-filters"><div class="filter-options">
+    ${numberFilter('price','Makspris (kr)','F.eks. 350 000',25000000,[250000,300000,350000,400000,500000,650000,1000000,1500000,2000000,3000000])}
+    <label class="check-label"><input type="checkbox" name="estimate" value="1"${filters.estimate==='1'?' checked':''}> Ta med priser som må bekreftes</label>
     ${select('brand','Bilmerke',unique('brand'),'Alle merker')}
+    <label class="check-label"><input type="checkbox" name="china" value="1"> Kinesiske elbilmerker</label>
     ${select('body','Biltype',unique('body'),'Alle biltyper')}
     ${select('fuel','Drivstoff',unique('fuel'),'Alle drivstoff')}
     ${select('drive','Drivhjul',unique('drive'),'Alle drivhjul')}
-    ${select('availability','Salgsstatus',unique('availability'),'Alle salgsstatuser')}
-    ${numberFilter('range','Min. elrekkevidde (km)','For eksempel 400',1500,[300,400,450,500,600])}
-    <details class="more-filters"><summary>Plass og tilhenger</summary>
+    ${numberFilter('range','Min. elrekkevidde (km)','F.eks. 400',1500,[300,400,450,500,600])}
+    <details class="more-filters"><summary>Plass og tilhenger</summary><div class="filter-group">
     ${select('boot','Min. bagasjerom',[[300,'300 l'],[400,'400 l'],[450,'450 l'],[500,'500 l'],[600,'600 l']],'Alle størrelser')}
     ${select('seats','Min. seter',[4,5,6,7],'Alle seter')}
-    ${select('tow','Min. tilhengervekt',[[500,'500 kg'],[750,'750 kg'],[1200,'1 200 kg'],[1500,'1 500 kg'],[2000,'2 000 kg']],'Alle vekter')}</details>
+    ${select('tow','Min. tilhengervekt',[[500,'500 kg'],[750,'750 kg'],[1200,'1 200 kg'],[1500,'1 500 kg'],[2000,'2 000 kg']],'Alle vekter')}</div></details>
+    <details class="more-filters"><summary>Pris og tilgjengelighet</summary><div class="filter-group">
+    ${select('availability','Salgsstatus',[['I salg','I salg · bestilling og lager'],...unique('availability')],'Alle salgsstatuser')}
     <label class="check-label"><input type="checkbox" name="offer" value="1"> Kun biler med kampanje</label>
     <label class="check-label"><input type="checkbox" name="rate" value="1"> Kun med kampanjerente</label>
     <label class="check-label"><input type="checkbox" name="verified" value="1"> Kun priser sjekket hos bilmerket</label>
-    <label class="check-label"><input type="checkbox" name="saved" value="1"> Kun mine favoritter</label>
-    <button class="button dark mobile-filter" type="button" id="apply-filters" hidden>Vis treff</button><noscript><button class="button dark" type="submit">Bruk filtre</button></noscript></div></form>
+    </div></details>
+    <label class="check-label saved-filter"><input type="checkbox" name="saved" value="1"> Kun mine favoritter</label>
+    <noscript><button class="button dark" type="submit">Bruk filtre</button></noscript>
+    </div></div>
+    <dialog class="filter-dialog" id="filter-options" aria-labelledby="filter-dialog-title">
+      <header><h2 id="filter-dialog-title">Filtrer biler</h2><button class="icon-button light" id="close-filters" type="button" aria-label="Lukk filtre" autofocus>${icon('close')}</button></header>
+      <div id="mobile-filters"></div>
+      <footer><button type="button" class="button light" data-reset-options hidden>Nullstill filtre</button>
+      <button class="button dark" type="button" id="apply-filters"><span aria-live="polite">Vis treff</span> ${icon('arrow',17)}</button></footer>
+    </dialog></form>
   </aside>
-  <section class="results" aria-label="Søkeresultater"><div class="result-bar"><div><h2 id="results-count" tabindex="-1" aria-live="polite">${resultCount(results)}</h2><p id="results-description">${e(resultDescription(results))}</p></div>
-    <div class="result-tools"><label>Vis <select name="show" form="filters">${option('','Automatisk')}${option('models','Én per modell')}${option('variants','Alle varianter')}</select></label><label>Sorter <select name="sort" form="filters">${option('featured','Anbefalt')}${option('price','Laveste pris')}${option('price-desc','Høyeste pris')}${option('range','Lengst rekkevidde')}${option('name','Merke A–Å')}</select></label></div></div>
-    <div id="filter-tags" class="filter-tags"></div><div class="cards catalog-cards" id="results-grid">${results.cars.length ? results.cars.slice(0,pageSize).map(car=>carCard(car,data)).join('') : '<div class="empty panel"><h2>Ingen treff</h2><p>Prøv en annen modell eller juster filtrene.</p></div>'}</div>
-    <div class="show-more" id="show-more"${results.cars.length>pageSize?'':' hidden'}><button type="button" class="button light">Vis flere biler ${icon('chevron',17)}</button></div></section></div>`;
+  <section class="results" aria-label="Søkeresultater">
+    <div id="quick-filters" class="quick-filters" role="group" aria-label="Hurtigfiltre" hidden>${quickFilters.map(([name,value,label,symbol])=>
+      `<button type="button" data-filter-name="${name}" data-filter-value="${e(value)}" aria-pressed="false">${icon(symbol,16)} ${label}</button>`).join('')}</div>
+    <div class="result-bar"><div><h2 id="results-count" tabindex="-1" aria-live="polite">${resultCount(results)}</h2><p id="results-description">${e(resultDescription(filters))}</p>
+      <button type="button" class="plain" id="show-variants" hidden></button></div>
+      <button type="button" class="button light small" id="save-search" hidden>Lagre søket</button></div>
+    <div class="catalog-display">
+      <label>Fremhev på bilkort<select name="highlight" form="filters">${option('','Standard',filters.highlight)}${Object.entries(catalogHighlights).map(([key,label])=>option(key,label,filters.highlight)).join('')}</select></label>
+      <details class="catalog-display-options"><summary>Vis og sorter ${icon('chevron',16)}</summary>
+        <div class="result-tools"><label>Vis <select name="show" form="filters">${option('','Automatisk')}${option('models','Én per modell')}${option('variants','Alle varianter')}</select></label><label>Sorter <select name="sort" form="filters">${option('featured','Anbefalt')}${option('price','Laveste pris')}${option('price-desc','Høyeste pris')}${option('range','Lengst rekkevidde')}${option('name','Merke A–Å')}</select></label></div>
+      </details>
+    </div>
+    <div id="filter-tags" class="filter-tags"></div>
+    <details class="catalog-saved-searches" id="saved-search-list" hidden><summary>Lagrede søk</summary><ul></ul></details>
+    <details class="panel saved-backup" id="saved-backup" hidden><summary>Sikkerhetskopi</summary>
+      <p>Ta med lagrede biler, sammenligning og søk til en annen enhet.</p>
+      <label class="check-label"><input id="backup-private" type="checkbox"> Ta med prøvekjøring, notater og forhandlertilbud</label>
+      <div class="purchase-actions"><button type="button" class="button dark small" id="backup-export">Lagre fil</button><button type="button" class="button light small" id="backup-import">Importer fil</button></div>
+      <input type="file" id="backup-file" accept=".json,application/json" hidden><p id="backup-status" role="status"></p></details>
+    <div class="cards catalog-cards" id="results-grid">${results.cars.length ? results.cars.slice(0,pageSize).map(car=>carCard(car,data,false,'price','',filters.highlight)).join('') : '<div class="empty panel"><h2>Ingen treff</h2><p>Prøv en annen modell eller juster filtrene.</p></div>'}</div>
+    <div class="show-more" id="show-more"${results.cars.length>pageSize?'':' hidden'}><p id="catalog-progress"></p><button type="button" class="button light"><span>Vis flere biler</span> ${icon('chevron',17)}</button></div></section></div>`;
 }
 export function resultCount(results) {
   const total = results.cars.length;
   return total+' '+(results.byModel ? total===1?'modell':'modeller' : total===1?'variant':'varianter');
 }
-export function resultDescription(results) {
-  return results.byModel ? results.variantCount+' varianter i søket. Én vises per modell.'
-    : 'Hver oppføring viser pris og data for en konkret variant.';
+export function resultDescription(filters) {
+  return filters.price && !filters.estimate ? 'Makspris bruker priser sjekket de siste 30 dagene.' : '';
 }
 
 export function specValue(car, spec) {
@@ -150,6 +266,7 @@ export function specValue(car, spec) {
 function specGroups(car) {
   return [...new Set(specs.map(spec=>spec.group))].map(group=>`<div class="spec-group"><h3>${e(group)}</h3><dl class="spec-list">${specs.filter(spec=>spec.group===group).map(spec=>'<div><dt>'+e(spec.label)+'</dt><dd>'+e(specValue(car,spec))+'</dd></div>').join('')}</dl></div>`).join('');
 }
+
 function equipmentSection(car) {
   const items = car.equipment || [];
   const included = items.filter(item=>item.status==='standard');
@@ -172,18 +289,21 @@ function equipmentSection(car) {
 }
 
 export function purchaseSummary(car,price,offer,selection) {
+  if (car.price==null && price.value==null) return `<p><strong>Norsk pris avventes</strong></p>
+    <p>Be om skriftlig pris med batteri og levering før du beregner kostnadene.</p>
+    <p class="source-meta">${external(car.source,'Se modellkilden')} · ${dateLabel(car.checked)}</p>`;
   const total = priceWithAdditions(price.value,selection);
   const loan = campaignPreview(offer,price.value,selection);
   const deliveryReference = car.deliveryContext && price.label!=='Kampanjepris' ? car.deliveryContext : '';
   const rows = [
-    [price.label,nok(price.value)],
+    ...(selection.added ? [[price.label,nok(price.value)]] : []),
     ...(selection.equipment.length ? [['Valgte tilvalg',nok(selection.extras)]] : []),
     ...(selection.additional != null ? [['Andre tillegg',nok(selection.additional)]] : []),
     ...(selection.delivery != null ? [['Ekstra levering',nok(selection.delivery)]] : [])
   ];
-  return `<dl class="purchase-costs">${rows.map(([label,value])=>`<div><dt>${e(label)}</dt><dd>${value}</dd></div>`).join('')}</dl>
-    <div class="purchase-total"><span>${selection.added ? 'Anslått pris med tillegg' : 'Bilpris'}</span><strong>${total==null?'Pris avventes':nok(total)}</strong></div>
-    <p class="source-meta">${e(priceStatus(price))} · ${external(price.source,'Priskilde')} · ${dateLabel(price.checked)}</p>
+  return `${rows.length?'<dl class="purchase-costs">'+rows.map(([label,value])=>`<div><dt>${e(label)}</dt><dd>${value}</dd></div>`).join('')+'</dl>':''}
+    <div class="purchase-total${rows.length?'':' purchase-total-base'}"><span>${e(selection.added ? 'Anslått pris med tillegg' : price.label)}</span><strong>${total==null?'Pris avventes':nok(total)}</strong></div>
+    <p class="source-meta">${e(priceProvenance(price))} · ${external(price.source,'Priskilde')}</p>
     <p class="note">${deliveryReference?e(deliveryReference):'Sjekk hva prisen dekker av levering og avgifter.'}${selection.added?' Bekreft samlet pris, avgifter og kombinasjon av tilvalg hos forhandleren.':''}</p>
     ${loan ? `<div class="purchase-loan"><p><strong>${pct(offer.rate)} nominell kampanjerente</strong> · Til ${dateLabel(offer.end)}</p>
       <dl class="purchase-costs">${loan.price!==total?`<div><dt>Bilpris med kampanjelån</dt><dd>${nok(loan.price)}</dd></div>`:''}<div><dt>Første ${loan.quote.phases[0].months} mnd.</dt><dd>${nok(loan.quote.phases[0].amount)}/mnd.</dd></div>
@@ -198,44 +318,69 @@ export function carDetail(car,data) {
   const offers = carOffers(data,car.id);
   const rate = offers.find(offer=>offer.kind==='Rente' && offer.verified) || offers.find(offer=>offer.kind==='Rente');
   const alternatives = data.cars.filter(c=>c.model===car.model && c.brand===car.brand && c.id!==car.id);
-  const quickFacts = [[car.range,'km','Rekkevidde (WLTP)'],[car.boot,'l','Bagasjerom'],[car.tow,'kg','Tilhengervekt med brems'],[car.seats,'','Seter']];
+  const chargeable = car.fuel==='Elbil' || car.fuel==='Ladbar hybrid';
+  const quickFacts = [
+    chargeable ? ['range','Elrekkevidde (WLTP)',car.range,'km'] : ['range','Forbruk (WLTP)',car.fuelUse,'l/100 km'],
+    ['drive','Drivhjul',car.drive],
+    ['boot','Bagasjerom',car.boot,'l'],
+    ['tow','Tilhenger med brems',car.tow,'kg']
+  ];
   return `<div class="wrap vehicle-page">${breadcrumb(['/biler/','Finn bil'],[null,carTitle(car)])}
    <div class="vehicle-layout"><section class="vehicle-intro detail-info">
     <p class="eyebrow">${e(car.fuel)} · ${e(car.availability)}</p><h1>${e(carTitle(car))}</h1><p class="detail-trim">${e(car.trim)}</p>
+    <a class="mobile-price" href="#din-pris"><span><strong>${price.value==null?'Pris avventes':nok(price.value)}</strong>
+      ${price.value==null?'':'<small>'+e(price.verified?price.label:priceStatus(price))+'</small>'}</span><span class="mobile-price-label">Pris og lån ${icon('arrow',16)}</span></a>
+    ${car.image?'<figure class="detail-media">'+carImage(car,'cover',true)+(illustrated(car)?'<figcaption>Modellillustrasjon. Utstyr og utseende kan avvike.</figcaption>':car.imageSource?'<figcaption>'+external(car.imageSource,'Bildekilde')+'</figcaption>':'')+'</figure>':''}
+    <dl class="vehicle-facts">${quickFacts.map(([symbol,label,value,unit])=>`<div><dt>${icon(symbol,17)} ${label}</dt><dd>${value==null?'Ikke oppgitt':e(unit?measure(value,unit):value)}</dd></div>`).join('')}</dl>
+    <div class="detail-actions"><button class="button light" type="button" data-compare="${car.id}" aria-pressed="false">${icon('compare',17)} Sammenlign</button><button class="button light" type="button" data-fav="${car.id}" aria-pressed="false">${icon('heart',18)} Favoritt</button></div>
+    ${alternatives.length ? `<details class="variant-list"><summary>Bytt variant <small>${alternatives.length} ${alternatives.length===1?'annen utgave':'andre utgaver'}</small> ${icon('chevron',17)}</summary>
+      <div class="variant-choices">${alternatives.map(other=>{
+        const otherPrice=marketPrice(other,data.offers);
+        return `<a href="${carHref(other.id)}"><span>${e(other.trim)}<small>${e(other.drive)}</small></span>
+        <span><strong>${otherPrice.value==null?'Pris avventes':nok(otherPrice.value)}</strong>${otherPrice.value!=null && !otherPrice.verified?'<small>Må bekreftes</small>':''}</span>${icon('arrow',16)}</a>`;
+      }).join('')}</div>
+    </details>` : ''}
     ${car.summary?'<p class="vehicle-description">'+e(car.summary)+'</p>':''}
-    ${car.image?'<figure class="detail-media">'+carImage(car,'cover',true)+(car.imageSource?'<figcaption>'+external(car.imageSource,'Bildekilde')+'</figcaption>':'')+'</figure>':''}
-    <dl class="vehicle-facts">${quickFacts.filter(([value])=>value!=null).map(([value,unit,label])=>`<div><dt>${label}</dt><dd>${unit?measure(value,unit):value}</dd></div>`).join('')}</dl>
-    <div class="detail-actions"><a class="button light" href="#utstyr">Se utstyr</a><button class="button light" type="button" data-compare="${car.id}" aria-pressed="false">${icon('compare',17)} Sammenlign</button><button class="icon-button light" type="button" data-fav="${car.id}" aria-label="Lagre som favoritt" aria-pressed="false">${icon('heart')}</button></div>
-    <nav class="vehicle-links" aria-label="På denne bilsiden"><a href="#kampanjevilkar">Kampanjevilkår</a><a href="#spesifikasjoner">Spesifikasjoner</a>${alternatives.length?'<a href="#andre-utgaver">Andre utgaver</a>':''}</nav>
+    <nav class="vehicle-links" aria-label="På denne bilsiden"><a href="#utstyr">Utstyr</a><a href="#spesifikasjoner">Spesifikasjoner</a>${winterTestFor(car)?'<a href="#vintertest">Vintertest</a>':''}${offers.length?'<a href="#kampanjevilkar">Kampanjevilkår</a>':''}</nav>
    </section>
    <aside class="panel purchase-box" id="din-pris" aria-labelledby="purchase-title"><h2 id="purchase-title">Pris og finansiering</h2>
     <div id="purchase-summary" aria-live="polite">${purchaseSummary(car,price,rate,purchaseSelection(car,new URLSearchParams()))}</div>
-    <form id="car-purchase"><details><summary>Legg inn egne tillegg</summary><div class="loan-fields">
+    <form id="car-purchase"${car.price==null && price.value==null ? ' hidden' : ''}><details><summary>Legg inn egne tillegg</summary><div class="loan-fields">
      <label>Andre tillegg (kr)<input type="number" inputmode="numeric" min="0" max="${maxPurchaseAddition}" name="tillegg" placeholder="F.eks. vinterhjul" disabled></label>
      <label>Ekstra levering (kr)<input type="number" inputmode="numeric" min="0" max="${maxPurchaseAddition}" name="levering" placeholder="Beløp fra forhandler" disabled></label>
      </div><p class="note" id="purchase-input-hint" hidden>Skriv et helt beløp mellom 0 og ${nok(maxPurchaseAddition)}.</p></details></form>
+    <a class="text-link vehicle-cost-link" href="/eierkostnad/?biler=${car.id}">Beregn eierkostnad ${icon('arrow',16)}</a>
    </aside>
    <div class="vehicle-sections">${equipmentSection(car)}
-    <section id="kampanjevilkar" class="vehicle-section"><div class="section-heading"><div><h2>Kampanjevilkår</h2><p>${offers.length?'Sjekk hvilke tilbud som kan kombineres.':'Ingen aktive kampanjer er registrert for denne varianten.'}</p></div></div>
-    ${offers.length ? '<div class="offer-list">'+offers.map(offer=>offerCard(offer,car)).join('')+'</div>' : ''}</section>
-    <section id="spesifikasjoner" class="vehicle-section"><div class="section-heading"><div><h2>Spesifikasjoner</h2><p>Tall for ${e(car.trim)}. ${external(car.specSource || car.source,'Teknisk kilde')}${car.serviceSource?' · '+external(car.serviceSource,'Servicekilde'):''}</p></div></div><div class="spec-groups">${specGroups(car)}</div></section>
-    <div class="vehicle-more"><a class="text-link" href="/eierkostnad/?biler=${car.id}">Beregn eierkostnad ${icon('arrow',16)}</a>${external(car.maker,'Se hos bilmerket')}${car.note?'<p class="note">'+e(car.note)+'</p>':''}</div>
+    ${winterTestFor(car)?winterComparison([car]):''}
+    ${offers.length ? `<section id="kampanjevilkar" class="vehicle-section"><div class="section-heading"><div><h2>Kampanjevilkår</h2><p>Sjekk hvilke tilbud som kan kombineres.</p></div></div>
+    <div class="offer-list">${offers.map(offer=>offerCard(offer,car,price)).join('')}</div></section>` : ''}
+    <section id="spesifikasjoner" class="vehicle-section"><div class="section-heading"><h2>Spesifikasjoner</h2></div>
+    <div class="spec-groups">${specGroups(car)}</div><details class="disclosure spec-sources"><summary>Kilder til spesifikasjonene</summary><ul>
+    <li>${external(car.specSource || car.source,'Tekniske spesifikasjoner')}</li>${car.dimensionsSource?'<li>'+external(car.dimensionsSource,'Bilens mål')+'</li>':''}${car.chargeTimeSource?'<li>'+external(car.chargeTimeSource,'Hurtigladetid')+'</li>':''}${car.serviceSource?'<li>'+external(car.serviceSource,'Service')+'</li>':''}</ul></details></section>
+    <div class="vehicle-more">${external(car.maker,'Se hos bilmerket')}${car.note?'<p class="note">'+e(car.note)+'</p>':''}</div>
    </div></div>
    ${alternatives.length?'<section id="andre-utgaver" class="section"><div class="section-heading"><h2>Andre utgaver</h2><a class="button light" href="/sammenlign/?biler='+[car,...alternatives.slice(0,2)].map(item=>item.id).join(',')+'">Sammenlign utgaver</a></div><div class="cards">'+alternatives.map(c=>carCard(c,data)).join('')+'</div></section>':''}</div>`;
 }
-export function offerCard(offer,car) {
+export function offerCard(offer,car,price,preview=false) {
   const rate = offer.kind === 'Rente';
   const isPrice = offer.kind === 'Pris';
+  const evidence = priceEvidence(offer);
   return `<article class="offer-card panel"><div class="offer-main">
+  ${preview && car.image ? '<a class="offer-preview" href="'+carHref(car.id)+'">'+carImage(car,'thumb')+'</a>' : ''}
   <span class="badge tone">${e(offer.kind === 'Utstyr' ? 'Kjøpsvilkår' : offer.kind === 'Rente' ? 'Billån' : 'Kontanttilbud')}</span>
   <h3><a href="${carHref(car.id)}">${e(offer.title)}</a></h3><p class="offer-variant">${e(carTitle(car))} · ${e(car.trim)}</p>
-  ${rate ? '<dl class="offer-facts"><div><dt>Nominell kampanjerente</dt><dd>'+pct(offer.rate)+'</dd></div><div><dt>Effektiv rente i eksemplet</dt><dd>'+pct(offer.effective)+'</dd></div><div><dt>Etter '+offer.months+' måneder</dt><dd>'+pct(offer.afterRate)+'</dd></div></dl>' : isPrice ? '<p class="offer-price">'+e(nok(offer.price))+'</p>' : ''}
-  ${rate && offer.financePrice != null ? '<p class="offer-buy-price">Bilpris med dette lånet: <strong>'+e(nok(offer.financePrice))+'</strong></p>' : ''}
-  <p>${e(offer.terms)}</p><p class="source-meta">${icon('calendar',16)} Gjelder til ${dateLabel(offer.end)} · ${offer.verified ? 'Sjekket hos bilmerket' : 'Bekreft vilkårene hos bilmerket'} ${offer.verified ? dateLabel(offer.checked) : ''}</p>
-  <div class="offer-actions">${external(offer.source,'Se kampanjevilkår')}${rate ? '<a class="button light small" href="/finansiering/?bil='+car.id+'&amp;tilbud='+offer.id+'">Regn på lånet</a>' : ''}</div></div></article>`;
+  ${rate ? `<div class="offer-rate"><p class="offer-price">${pct(offer.rate)}</p>
+    <p>Nominell rente i ${offer.months} måneder · deretter ${pct(offer.afterRate)}</p>
+    <p>Effektiv rente i eksemplet ${pct(offer.effective)}</p></div>` : isPrice ? '<p class="offer-price">'+e(nok(offer.price))+'</p>' : ''}
+  ${rate ? `<dl class="offer-facts offer-terms"><div><dt>Oppført kontantpris</dt><dd>${price.value==null?'Avventes':nok(price.value)}</dd>${price.value!=null&&!price.verified?'<small>Må bekreftes</small>':''}</div><div><dt>Bilpris med kampanjelån</dt><dd>${offer.financePrice==null?'Må bekreftes':nok(offer.financePrice)}</dd></div><div><dt>Minste egenkapital</dt><dd>${pct(offer.minDeposit)}</dd></div></dl>` : ''}
+  <p class="source-meta offer-status">${icon('calendar',16)} Til ${dateLabel(offer.end)} · ${e(evidence.verified?'Sjekket hos bilmerket':'Vilkår må bekreftes')}</p>
+  ${rate ? '<div class="offer-actions"><a class="button light small" href="/finansiering/?bil='+car.id+'&amp;tilbud='+offer.id+'">Regn på lånet</a></div>' : ''}
+  <details class="disclosure offer-disclosure"><summary>Kilde og vilkår</summary><p>${e(offer.terms)}</p>
+  <p class="source-meta">Kontrollert ${dateLabel(offer.checked)}${evidence.stale?' · Mer enn 30 dager siden':''}</p>${external(offer.source,'Se vilkårene hos kilden')}</details></div></article>`;
 }
 
-export function campaignList(offers,cars) {
+export function campaignList(offers,cars,allOffers) {
   const groups=new Map();
   for (const offer of offers) {
     const car=cars.get(offer.car);
@@ -244,41 +389,165 @@ export function campaignList(offers,cars) {
     groups.get(key).push({car,offer});
   }
   return [...groups.values()].map(group=>{
-    if (group.length===1) return offerCard(group[0].offer,group[0].car);
+    if (group.length===1) return offerCard(group[0].offer,group[0].car,marketPrice(group[0].car,allOffers),true);
     const {offer}=group[0];
     const prices=group.map(({offer})=>offer.price);
     const rates=new Set(group.map(({offer})=>offer.rate));
     const subtitle=offer.kind==='Pris' ? 'Fra '+nok(Math.min(...prices)) : offer.kind==='Rente' && rates.size===1
       ? pct(offer.rate)+' nominell rente' : 'Gjelder til '+dateLabel(offer.end);
-    return '<details class="panel campaign-group"><summary><span><strong>'+e(offer.title)+'</strong><span>'+e(subtitle)+'</span></span>'+
+    return '<details class="panel campaign-group"><summary>'+(group[0].car.image?carImage(group[0].car,'thumb'):'')+'<span><strong>'+e(offer.title)+'</strong><span>'+e(subtitle)+'</span></span>'+
       '<span class="badge tone">'+group.length+' varianter</span>'+icon('chevron',17)+'</summary><div class="offer-list">'+
-      group.map(({car,offer})=>offerCard(offer,car)).join('')+'</div></details>';
+      group.map(({car,offer})=>offerCard(offer,car,marketPrice(car,allOffers))).join('')+'</div></details>';
   }).join('');
 }
 
 export function campaigns(data) {
-  return `<section class="wrap page-head">${breadcrumb([null,'Kampanjer'])}<h1>Nybilkampanjer</h1><p>Se kontantrabatter, kjøpsvilkår og hva kampanjelånet koster etter at introduksjonsrenten er over.</p></section>
+  return `<section class="wrap page-head">${breadcrumb([null,'Kampanjer'])}<h1>Nybilkampanjer</h1><p>Sammenlign kontanttilbud og kampanjelån.</p></section>
    <section class="wrap section snug"><div class="tabs" id="offer-tabs" aria-label="Filtrer tilbud"><button type="button" data-offer-kind="" aria-pressed="true">Alle tilbud</button><button type="button" data-offer-kind="Rente" aria-pressed="false">Billån</button><button type="button" data-offer-kind="Pris" aria-pressed="false">Kontanttilbud</button><button type="button" data-offer-kind="Utstyr" aria-pressed="false">Kjøpsvilkår</button></div>
-   <p class="status-label" id="offer-count" aria-live="polite"></p><div class="offer-list" id="offer-list">${campaignList(data.offers.filter(o=>carOffers(data,o.car).includes(o)),new Map(data.cars.map(car=>[car.id,car])))}</div></section>`;
+   <p class="status-label" id="offer-count" aria-live="polite"></p><div class="offer-list" id="offer-list">${campaignList(data.offers.filter(o=>carOffers(data,o.car).includes(o)),new Map(data.cars.map(car=>[car.id,car])),data.offers)}</div></section>`;
 }
 export const publishedArticles = data => data.articles.filter(a=>a.published).sort((a,b)=>b.date.localeCompare(a.date));
+const articleImage = article => article.image || '/media/fjord.webp';
+const articleIllustration = image => image==='/media/fjord.webp' || /\/media\/(?:modell-|nyhetsillustrasjon-)/.test(image);
+const articleMeta = article => `<p class="article-date"><span class="article-category">${e(article.category)}</span> <time datetime="${e(article.date)}">${dateLabel(article.date)}</time></p>`;
+
 export function articleCard(a) {
-  return `<article class="article-card panel"><a class="article-media ${a.image ? '' : 'article-no-image'}" href="${articleHref(a.id)}" aria-hidden="true" tabindex="-1">${a.image ? '<img src="'+e(asset(a.image))+'" alt="" width="800" height="450" loading="lazy">' : icon('calendar',50)}</a><div class="article-content"><p class="article-date">${e(a.category)} · ${dateLabel(a.date)}</p><h3><a href="${articleHref(a.id)}">${e(a.title)}</a></h3><p>${e(a.summary)}</p><a class="text-link" href="${articleHref(a.id)}">Les artikkelen ${icon('arrow',16)}</a></div></article>`;
+  const image=articleImage(a);
+  return `<article class="article-card panel" data-article-category="${e(a.category)}"><div class="article-media${illustrated(a)?' article-model-media':''}">
+    <img src="${e(asset(image))}" alt="" width="800" height="450" loading="lazy">${articleIllustration(image)?'<span class="article-image-label">Illustrasjon</span>':''}</div>
+    <div class="article-content">${articleMeta(a)}<h3><a href="${articleHref(a.id)}">${e(a.title)} ${icon('arrow',16)}</a></h3><p>${e(a.summary)}</p></div></article>`;
 }
 export function news(data) {
-  return `<section class="wrap page-head">${breadcrumb([null,'Nyheter'])}<h1>Nyheter og kjøpsråd</h1><p>Følg med på nye biler, kampanjer og endringer i nybilmarkedet.</p></section>
+  return `<section class="wrap page-head">${breadcrumb([null,'Nyheter'])}<h1>Nyheter og kjøpsråd</h1></section>
   <section class="wrap section snug"><div class="tabs" id="news-tabs" aria-label="Nyhetskategorier">${['Alle','Nye biler','Kampanjer','Kjøpsråd','Marked'].map((label,i)=>'<button data-news-kind="'+(i?label:'')+'" type="button" aria-pressed="'+!i+'">'+label+'</button>').join('')}</div><div class="cards" id="news-list">${publishedArticles(data).map(articleCard).join('')}</div></section>`;
 }
 export function articleDetail(a,data) {
+  const image=articleImage(a);
+  const caption=[articleIllustration(image) ? 'Illustrasjon' : '', a.image && a.imageSource ? external(a.imageSource,'Bildekilde') : ''].filter(Boolean).join(' · ');
   return `<section class="wrap page-head">${breadcrumb(['/nyheter/','Nyheter'],[null,a.title])}</section>
-  <article class="wrap article-detail"><p class="eyebrow">${e(a.category.toUpperCase())} · ${dateLabel(a.date)}</p><h1>${e(a.title)}</h1><p class="lead">${e(a.summary)}</p>
-  ${a.image ? '<figure><img src="'+e(asset(a.image))+'" width="1160" height="500" alt="">'+(a.imageSource ? '<figcaption>'+external(a.imageSource,'Bildekilde')+'</figcaption>' : '')+'</figure>' : ''}
+  <article class="wrap article-detail" data-article-category="${e(a.category)}">${articleMeta(a)}<h1>${e(a.title)}</h1><p class="lead">${e(a.summary)}</p>
+  <figure><img src="${e(asset(image))}" width="1160" height="500" alt="">${caption?'<figcaption>'+caption+'</figcaption>':''}</figure>
   <div class="prose">${a.body.map(p=>'<p>'+e(p)+'</p>').join('')}${a.sources.length ? '<h2>Kilder</h2><ul>'+a.sources.map(s=>'<li>'+external(s.url,s.label)+'</li>').join('')+'</ul>' : ''}</div></article>
   ${a.related.length ? '<section class="wrap section"><div class="section-heading"><h2>Biler i artikkelen</h2></div><div class="cards">'+a.related.map(id=>carCard(data.cars.find(c=>c.id===id),data)).join('')+'</div></section>' : ''}`;
 }
+export function comparisonOverview(cars, prices) {
+  const differences = comparisonFacts(cars,prices).slice(0,3).map(({label,car,difference})=>
+    `<div><dt>${label}</dt><dd><strong>${difference}</strong><span>${e(carTitle(car)+' · '+car.trim)}</span></dd></div>`).join('');
+  return differences ? `<section class="panel decision-panel" aria-labelledby="compare-overview-title"><h2 id="compare-overview-title">Viktige forskjeller</h2><dl class="decision-facts">${differences}</dl></section>` : '';
+}
+
+export function comparisonDimensions(cars) {
+  if (!cars.some(car=>car.lengthMm || car.mirrorWidthMm)) return '';
+  const measured = cars.filter(car=>car.lengthMm && car.mirrorWidthMm);
+  const maxLength = Math.max(...measured.map(car=>car.lengthMm));
+  return `<div class="panel compare-dimensions"><h2>Størrelse og garasjesjekk</h2>
+    <fieldset class="garage-fields" aria-describedby="garage-help"><legend>Mål plassen du har</legend>
+      <p id="garage-help">Fyll inn ett eller begge mål. Mål bredden på det smaleste punktet.</p>
+      <div class="garage-inputs">
+        <label>Ledig lengde (cm)<input type="number" inputmode="decimal" min="0.1" step="0.1" placeholder="470" data-garage-field="length"></label>
+        <label>Smaleste bredde (cm)<input type="number" inputmode="decimal" min="0.1" step="0.1" placeholder="205" data-garage-field="width"></label>
+      </div>
+      <p>Med speilene ute. Husk takhøyde, svingrom og døråpning.</p>
+    </fieldset>
+    <ul>${cars.map(car=>`<li>
+      <strong>${e(carTitle(car))}</strong><span>${e(car.trim)}</span>
+      ${measured.includes(car) ? `<div class="dimension-scale" aria-hidden="true"><div class="dimension-shape" style="width:${car.lengthMm/maxLength*100}%;aspect-ratio:${car.lengthMm}/${car.mirrorWidthMm}"></div></div>` : ''}
+      ${car.lengthMm || car.mirrorWidthMm ? `<span>${[car.lengthMm && measure(car.lengthMm/10,'cm')+' lang',car.mirrorWidthMm && measure(car.mirrorWidthMm/10,'cm')+' bred'].filter(Boolean).join(' · ')}</span>${external(car.dimensionsSource,'Kilde for mål')}` : '<span>Mål ikke oppgitt</span>'}
+      <p class="garage-fit" data-garage-car="${e(car.id)}" role="status"></p></li>`).join('')}</ul></div>`;
+}
+
+export function comparisonRoute(cars) {
+  return cars.filter(car=>car.fuel==='Elbil').length>=2
+    ? `<div class="compare-route">${external('https://web.abetterrouteplanner.com/resources/ev-comparison','Sammenlign reisetid og ladestopp i ABRP')}</div>` : '';
+}
+
+function winterTestInfo(test) {
+  const {series}=test;
+  const deviation=test.rangeKm==null || !test.wltpKm || test.estimated ? '' : Math.round((test.rangeKm/test.wltpKm-1)*1000)/10;
+  const {range,rangeLabel,charge}=winterResult(test);
+  return `<dl class="winter-results"><div><dt>${rangeLabel}</dt><dd>${e(range)}</dd></div>
+    <div><dt>Ladetid 10–80 %</dt><dd>${e(charge)}</dd></div></dl>
+    <details class="disclosure winter-conditions"><summary>Kilder og testforhold</summary><p>${e(series.label)}</p><dl>
+    <div><dt>Testbil</dt><dd>${e(test.variant)}</dd></div>
+    ${test.wltpKm?`<div><dt>Testbilens WLTP</dt><dd>${measure(test.wltpKm,'km')}${deviation===''?'':' · '+pct(deviation)+' i testen'}</dd></div>`:''}
+    <div><dt>Rekkevidde${series.rangeDate?' · '+dateLabel(series.rangeDate):''}</dt><dd>${e(series.rangeWeather)} ${e(series.rangeMethod)}${test.rangeNote?' '+e(test.rangeNote):''}</dd></div>
+    ${test.chargeMinutes!=null && (series.chargeWeather || series.chargeMethod) ? `<div><dt>Ladetest${series.chargeDate?' · '+dateLabel(series.chargeDate):''}</dt><dd>${e(series.chargeWeather)} ${e(series.chargeMethod)}</dd></div>`:''}</dl>
+    <ul><li>${external(test.source,'Testtall for modellen'+(series.published?' · publisert '+dateLabel(series.published):''))}</li>${test.rangeSource?`<li>${external(test.rangeSource,test.rangeNote?'Hvorfor testen ble avbrutt':'Testvariant og rekkevidde')}</li>`:''}${series.rangeMethodSource?`<li>${external(series.rangeMethodSource,'Rute og forhold under rekkeviddetesten')}</li>`:''}${series.chargeMethodSource?`<li>${external(series.chargeMethodSource,'Metode og forhold under ladetesten')}</li>`:''}</ul></details>`;
+}
+
+function winterImage(car, thumbnail = false) {
+  if (!car.image) return '';
+  return `<figure class="winter-car-image">${carImage(car,'cover')}${illustrated(car)?'<figcaption>'+(thumbnail?'Illustrasjon':'Modellillustrasjon')+'</figcaption>':''}</figure>`;
+}
+
+export function winterPage(data) {
+  const carsById=new Map(data.cars.map(car=>[car.id,car]));
+  const results=winterTests.map(test=>({test,car:carsById.get(test.carId) || data.cars.find(car=>car.brand===test.brand && car.model===test.model)}))
+    .filter(({car})=>car)
+    .sort((a,b)=>carTitle(a.car).localeCompare(carTitle(b.car),'nb'));
+  const card=({test,car})=>{
+    const title=carTitle(car);
+    const exact=car.id===test.carId;
+    const modelSearch='/biler/?'+new URLSearchParams({q:title,show:'variants'});
+    return `<article class="panel winter-car winter-index-card" data-winter-result="${e(title+' '+test.variant)}">
+      ${winterImage(car)}<div class="winter-index-content"><h3>${e(title)}</h3>${winterTestInfo(test)}
+      <div class="purchase-actions">${exact ? `<a class="button light small" href="${carHref(car.id)}#vintertest">Se varianten</a>
+        <button class="button subtle small" type="button" data-compare="${e(car.id)}" aria-pressed="false" aria-label="Sammenlign ${e(title+' '+car.trim)}" disabled>${icon('compare',16)} <span data-compare-label>Sammenlign</span></button>`
+        : `<a class="text-link" href="${e(modelSearch)}">Se modellens varianter ${icon('arrow',16)}</a>`}</div></div></article>`;
+  };
+  const groups=[
+    ['testede-varianter','Testede varianter','',results.filter(({test,car})=>test.carId===car.id)],
+    ['andre-testutgaver','Tester av andre utgaver','Resultatene gjelder testbilen.',results.filter(({test,car})=>test.carId!==car.id)]
+  ];
+  return `<section class="wrap page-head">${breadcrumb([null,'Vintertest'])}<h1>Vintertest av elbiler</h1><p>Rekkevidde og ladetid fra uavhengige tester.</p></section>
+    <section class="wrap section snug winter-index" id="winter-index">
+    <div class="winter-index-tools" id="winter-index-tools" hidden><label>Søk i vintertestene<input id="winter-index-search" type="search" maxlength="100" placeholder="Merke, modell eller variant" aria-controls="winter-index-results"></label><p id="winter-index-count" role="status" class="source-meta"></p></div>
+    <div id="winter-index-results">${groups.map(([id,label,description,items])=>items.length ? `<section class="winter-index-group" data-winter-group aria-labelledby="${id}"><div class="section-heading"><div><h2 id="${id}">${label}</h2>${description?'<p>'+description+'</p>':''}</div></div><div class="cards">${items.map(card).join('')}</div></section>` : '').join('')}</div>
+    <p class="panel empty" id="winter-index-empty" hidden>Ingen vintertester passer søket.</p></section>`;
+}
+
+export function winterComparison(cars) {
+  const electric=cars.filter(car=>car.fuel==='Elbil');
+  if (!electric.length) return '';
+  const differentTests = differentWinterConditions(electric);
+  return `<section id="vintertest" class="panel winter-panel" aria-labelledby="winter-title"><h2 id="winter-title">Vintertest</h2>
+    ${differentTests?'<p class="winter-intro">Bilene ble testet under ulike forhold.</p>':''}
+    <div class="winter-grid">${electric.map(car=>{
+      const test=winterTestFor(car);
+      return `<article class="winter-car" data-winter-car="${e(car.id)}">${cars.length>1?winterImage(car,true):''}<div class="winter-car-name"><h3>${e(carTitle(car))}</h3><p class="winter-trim">${e(car.trim)}</p></div>
+        ${!test?' <p class="winter-note">Ingen registrert vintertest for denne varianten.</p>' : test.carId===car.id ? winterTestInfo(test)
+          : `<details class="winter-reference"><summary>Se test av en annen utgave</summary>${winterTestInfo(test)}</details>`}</article>`;
+    }).join('')}</div></section>`;
+}
+
 export function comparePage() {
-  return `<section class="wrap page-head">${breadcrumb([null,'Sammenlign'])}<h1>Sammenlign biler</h1><p>Velg opptil tre varianter og se pris, rekkevidde og utstyrsfakta side om side.</p></section>
-  <section class="wrap section snug"><div class="compare-controls panel"><label>Legg til bilvariant<input type="search" id="compare-search" placeholder="Søk etter merke, modell eller variant" autocomplete="off"></label><label class="check-label compare-differences"><input type="checkbox" id="compare-differences"> Vis bare forskjeller</label><button class="button light" type="button" id="compare-share">Kopier lenke</button><a class="button light" id="compare-cost-link" href="/eierkostnad/">Sammenlign eierkostnad</a><a class="text-link" href="/biler/">Finn biler i oversikten ${icon('arrow',17)}</a></div><div id="compare-options" class="compare-options"></div><p id="compare-status" aria-live="polite"></p><div id="compare-table"></div></section>`;
+  return `<section class="wrap page-head">${breadcrumb([null,'Sammenlign'])}<h1>Sammenlign biler</h1><p>Velg opptil tre varianter for å se hva som skiller dem.</p></section>
+  <section class="wrap section snug compare-workspace" aria-label="Bilsammenligning">
+    <div class="compare-controls panel">
+      <label>Legg til bilvariant<input type="search" id="compare-search" placeholder="Merke, modell eller variant" autocomplete="off" aria-controls="compare-options"></label>
+    </div>
+    <div id="compare-options" class="compare-options"></div>
+    <div class="compare-selection" id="compare-selection" hidden>
+      <p id="compare-status" role="status"></p><ul id="compare-cars" aria-label="Valgte bilvarianter"></ul>
+      <div class="compare-actions">
+        <a class="button dark" id="compare-cost-link" href="/eierkostnad/">Sammenlign eierkostnad ${icon('arrow',16)}</a>
+        <button class="button light" type="button" id="compare-share">Kopier lenke</button>
+      </div>
+    </div>
+    <div class="compare-tabs" role="tablist" aria-label="Sammenlign etter tema" id="compare-tabs" hidden>
+      <button type="button" role="tab" id="tab-specs" aria-selected="true" aria-controls="compare-specs">Nøkkeltall</button>
+      <button type="button" role="tab" id="tab-winter" aria-selected="false" aria-controls="compare-winter" tabindex="-1">Vintertest</button>
+      <button type="button" role="tab" id="tab-garage" aria-selected="false" aria-controls="compare-garage" tabindex="-1">Garasjesjekk</button>
+    </div>
+    <section id="compare-specs" role="tabpanel" aria-labelledby="tab-specs" tabindex="0" hidden>
+      <div id="compare-overview"></div>
+      <label class="check-label compare-differences" hidden><input type="checkbox" id="compare-differences"> Vis bare forskjeller</label>
+      <div id="compare-table"></div>
+    </section>
+    <section id="compare-winter" role="tabpanel" aria-labelledby="tab-winter" tabindex="0" hidden></section>
+    <section id="compare-garage" role="tabpanel" aria-labelledby="tab-garage" tabindex="0" hidden></section>
+    <noscript><p>Slå på JavaScript for å sammenligne varianter. <a href="/biler/">Se biloversikten</a>.</p></noscript>
+  </section>`;
 }
 const numberField = (name,label,value,min,max,step='1') => `<label>${label}<input name="${name}" type="number" inputmode="${step==='1'?'numeric':'decimal'}" min="${min}" max="${max}" step="${step}" value="${value}"${value===''?' placeholder="Valgfritt"':' required'}></label>`;
 export function finance() {
@@ -315,17 +584,31 @@ export function about(data) {
  const variants=data.cars.length;
  const models=new Set(data.cars.map(car=>`${car.brand} ${car.model}`)).size;
  return `<section class="wrap page-head">${breadcrumb([null,'Om guiden'])}<h1>Om Bilkjøpsguide</h1><p>En nybilguide som gjør det enklere å sammenligne tilbud i Norge.</p></section>
- <section class="wrap section snug"><div class="prose panel about"><h2>Hva dekker guiden?</h2><p>Katalogen inneholder ${models} modeller og ${variants} varianter i Norge. Utvalget oppdateres og utvides fortløpende. «Lagerbil» betyr at bilmerket eller en merkeforhandler tilbyr varianten så lenge lageret rekker. Forhandleren kan bekrefte om en konkret bil fortsatt er tilgjengelig.</p><h2>Slik leser du oversikten</h2><p>Hver side gjelder én bilvariant. Pris, rekkevidde og utstyr kan endre seg med motor, batteri, utstyrsnivå og modellår. Modellbilder kan vise en annen utstyrsvariant.</p><p>«Sjekket hos bilmerket» betyr at prisen er sjekket mot produsentens, importørens eller en merkeforhandlers opplysninger på den oppgitte datoen. «Pris må bekreftes» brukes ved referansepriser og beregnede priser. «Ikke oppgitt» på bilsiden betyr at vi mangler et tall for varianten.</p>
+ <section class="wrap section snug"><div class="prose panel about"><h2>Hva dekker guiden?</h2><p>Katalogen inneholder ${models} modeller og ${variants} varianter i Norge. Utvalget oppdateres fortløpende. «Kommende» viser annonserte biler med foreløpige opplysninger. «Avklar med forhandler» betyr at norsk salg eller levering må bekreftes. Biler uten pris faller bort når du setter en makspris. Filteret for kinesiske elbilmerker følger merkeutvalget i den norske markedsoversikten, inkludert MG og Maxus. Produksjonsland alene avgjør ikke om en bil er med. «Lagerbil» betyr at bilmerket eller en merkeforhandler tilbyr varianten så lenge lageret rekker. Forhandleren kan bekrefte om en konkret bil fortsatt er tilgjengelig.</p><h2>Slik leser du oversikten</h2><p>Hver side gjelder én bilvariant. Pris, rekkevidde og utstyr kan endre seg med motor, batteri, utstyrsnivå og modellår. Bildene merket «Illustrasjon» er laget med KI. Form, detaljer, farge og utstyr kan avvike fra bilen du får levert.</p><p>«Sjekket hos bilmerket» betyr at prisen er sjekket mot produsentens, importørens eller en merkeforhandlers opplysninger på den oppgitte datoen. «Pris må bekreftes» brukes ved referansepriser og beregnede priser. «Ikke oppgitt» på bilsiden betyr at vi mangler et tall for varianten.</p>
  <h2>Pris og kampanje</h2><p>En aktiv kontantrabatt vises som kampanjepris. Lånerente, kontantrabatt og andre kjøpsvilkår kan ha ulike krav. Ved en utløpt kampanje viser vi en kjent alternativ pris når en slik pris er registrert.</p><p>Månedsbeløpet i kalkulatoren er et estimat. Be forhandleren bekrefte samlet pris med frakt, vinterhjul, eventuelle gebyrer og leveringsdato.</p>
  <h2>Data til apper</h2><p>Bilvariantene, kampanjene og de publiserte artiklene er tilgjengelige i et strukturert, versjonert format.</p><ul><li><a href="/api/v1/catalog.json">Åpne katalogdata (JSON)</a></li><li><a href="/api/v1/schema.json">Åpne feltskjema (JSON)</a></li></ul></div></section>`;
 }
 
-export function privacy() {
-  return `<section class="wrap page-head">${breadcrumb([null,'Personvern'])}<h1>Personvern</h1><p>Favoritter, bilvalg og egne tall blir lagret i nettleseren på enheten du bruker.</p></section>
+const supportEmail = 'hei@enkelflyt.no';
+
+export function contact() {
+  return `<section class="wrap page-head">${breadcrumb([null,'Hjelp og kontakt'])}<h1>Hjelp med Bilkjøpsguide</h1><p>Kontakt Enkelflyt AS hvis du trenger hjelp med appen eller finner en feil i guiden.</p></section>
   <section class="wrap section snug"><div class="prose panel about">
-    <h2>Dette lagres på enheten</h2><p>Appen husker favoritter, sammenligninger, krav i bilvelgeren og verdier du skriver inn i kalkulatoren. Nettleseren kan også lagre offentlige sider og katalogen slik at de kan brukes når nettet er borte. Du kan fjerne disse opplysningene ved å slette nettsteddata for Bilkjøpsguide i nettleserens innstillinger.</p>
-    <h2>Dette sendes når du bruker guiden</h2><p>Når du åpner en side, mottar serveren forespørselen med adressen, eventuelle søkefiltre i lenken og vanlige nettverksopplysninger. Selve utregningen skjer på enheten. En delt sammenligningslenke inneholder valgte bilvarianter. Offentlige sider kan brukes uten konto.</p>
+    <h2>Kontakt</h2><p><a href="mailto:${supportEmail}">${supportEmail}</a></p>
+    <h2>Hvis appen ikke fungerer</h2><p>Oppgi om du bruker iPhone, iPad eller Android, og hva du gjorde rett før feilen. Hold personlige opplysninger, notater og forhandlertilbud utenfor meldingen.</p>
+    <h2>Hvis en bilopplysning bør rettes</h2><p>Ta med lenken til bilvarianten og gjerne en kilde til riktig pris, utstyr eller spesifikasjon.</p>
+    <p>Les <a href="/personvern/">personvernreglene</a> for nett og mobil.</p>
+  </div></section>`;
+}
+
+export function privacy() {
+  return `<section class="wrap page-head">${breadcrumb([null,'Personvern'])}<h1>Personvern</h1><p>Enkelflyt AS utgir Bilkjøpsguide. Her ser du hvilke opplysninger som brukes på nett og i appen.</p></section>
+  <section class="wrap section snug"><div class="prose panel about">
+    <h2>Dette lagres på enheten</h2><p>Appen husker favoritter, lagrede søk, prøvekjøringsnotater, egne tilbud, sammenligninger og kalkulatortall. Du kan slette lagrede søk i biloversikten og tømme notater og tilbud på bilen. Du kan fjerne alle opplysningene ved å slette nettsteddata for Bilkjøpsguide i nettleserens innstillinger. Nettleseren kan også lagre offentlige sider og katalogen for bruk uten nett.</p>
+    <h2>Dette sendes når du bruker guiden</h2><p>Når du åpner en side, mottar serveren forespørselen med adressen og eventuelle søkefiltre i lenken. Cloudflare leverer nettsiden og katalogen på vegne av Enkelflyt AS. Et utvalg av forespørslene inngår i driftslogger i opptil sju dager. Loggene kan inneholde IP-adresse, klienttype, forespurt adresse og svarkode. Vi bruker dem til drift og feilsøking. Selve utregningen skjer på enheten. En delt sammenligningslenke inneholder valgte bilvarianter. Offentlige sider kan brukes uten konto.</p>
+    <h2>Appen for iPhone og Android</h2><p>Appen lagrer bilvalg og prøvekjøringsnotater lokalt uten konto. Du kan slette disse under Om guiden i appen. Appen sjekker den offentlige katalogen for oppdateringer uten å sende bilvalgene eller notatene dine. Hvis du åpner kalenderen eller deler en bil, velger du selv om du vil sende eller lagre innholdet.</p>
     <h2>Lenker til bilmerkene</h2><p>Når du åpner en ekstern lenke, gjelder personvernvilkårene hos mottakeren. Redaktører bruker en egen innlogging gjennom Cloudflare Access.</p>
+    <h2>Spørsmål om personvern</h2><p>Kontakt Enkelflyt AS på <a href="mailto:${supportEmail}">${supportEmail}</a>.</p>
   </div></section>`;
 }
 
