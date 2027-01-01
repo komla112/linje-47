@@ -1,5 +1,7 @@
 {
   "/media/fjord.webp": "Original illustrasjon generert for Bilkjøpsguide. Motivet viser ingen bestemt bilmodell.",
+  "/media/fjord-800.webp": "Nedskalert kopi av Bilkjøpsguides originale illustrasjon /media/fjord.webp.",
+  "/media/fjord-1200.webp": "Nedskalert kopi av Bilkjøpsguides originale illustrasjon /media/fjord.webp.",
   "/media/modell-dongfeng-box.webp": "KI-illustrasjon laget for Bilkjøpsguide med ImageGen. Modellmotiv: Dongfeng BOX.",
   "/media/modell-mg-mg4-urban.webp": "KI-illustrasjon laget for Bilkjøpsguide med ImageGen. Modellmotiv: MG MG4 Urban.",
   "/media/modell-jac-e30x.webp": "KI-illustrasjon laget for Bilkjøpsguide med ImageGen. Modellmotiv: JAC E30X.",
@@ -252,5 +254,15 @@
   "/media/modell-maserati-granturismo.webp": "KI-illustrasjon laget for Bilkjøpsguide med ImageGen. Modellmotiv: Maserati GranTurismo.",
   "/media/modell-maserati-grecale.webp": "KI-illustrasjon laget for Bilkjøpsguide med ImageGen. Modellmotiv: Maserati Grecale.",
   "/media/nyhetsillustrasjon-nysalg.webp": "KI-illustrasjon laget for Bilkjøpsguide med ImageGen. Nybiler ved et illustrert norsk mottaksområde.",
-  "/media/nyhetsillustrasjon-drivlinjer.webp": "KI-illustrasjon laget for Bilkjøpsguide med ImageGen. Tre generiske biler ved et norsk veiserviceanlegg."
+  "/media/nyhetsillustrasjon-drivlinjer.webp": "KI-illustrasjon laget for Bilkjøpsguide med ImageGen. Tre generiske biler ved et norsk veiserviceanlegg.",
+  "/media/nyhetsillustrasjon-bilparken-2026.webp": "KI-illustrasjon laget for Bilkjøpsguiden med ImageGen. En nyere elbil og en eldre stasjonsvogn på en illustrert norsk vinterparkering.",
+  "/media/galleri-inster-cross-front.webp": "Lisensiert bilde. Kalmarle / Wikimedia Commons. CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Nedskalert og konvertert til WebP. https://commons.wikimedia.org/wiki/File:Hyundai_Inster_Cross_in_Hyundai_Citystore_Fukuoka_Front.jpg",
+  "/media/galleri-inster-cross-baksete.webp": "Lisensiert bilde. Kalmarle / Wikimedia Commons. CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Nedskalert og konvertert til WebP. https://commons.wikimedia.org/wiki/File:Hyundai_Inster_Cross_in_Hyundai_Citystore_Fukuoka_Rear_Seat.jpg",
+  "/media/galleri-inster-cross-kupe.webp": "Lisensiert bilde. Kalmarle / Wikimedia Commons. CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Nedskalert og konvertert til WebP. https://commons.wikimedia.org/wiki/File:Hyundai_Inster_Cross_in_Hyundai_Citystore_Fukuoka_Front_Seat.jpg",
+  "/media/galleri-inster-cross-bak.webp": "Lisensiert bilde. Kalmarle / Wikimedia Commons. CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Nedskalert og konvertert til WebP. https://commons.wikimedia.org/wiki/File:Hyundai_Inster_Cross_in_Hyundai_Citystore_Fukuoka_Rear.jpg",
+  "/media/galleri-ev3-gt-line-front.webp": "Lisensiert bilde. Alexander Migl (Alexander-93) / Wikimedia Commons. CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Nedskalert og konvertert til WebP. https://commons.wikimedia.org/wiki/File:Kia_EV3_GT-Line_Automesse_Ludwigsburg_2024_IMG_1674.jpg",
+  "/media/galleri-ev3-gt-line-bagasjerom-foran.webp": "Lisensiert bilde. Alexander Migl (Alexander-93) / Wikimedia Commons. CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Nedskalert og konvertert til WebP. https://commons.wikimedia.org/wiki/File:Kia_EV3_GT-Line_Automesse_Ludwigsburg_2024_IMG_1601.jpg",
+  "/media/galleri-ev3-gt-line-kupe.webp": "Lisensiert bilde. Alexander Migl (Alexander-93) / Wikimedia Commons. CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Nedskalert og konvertert til WebP. https://commons.wikimedia.org/wiki/File:Kia_EV3_GT-Line_Automesse_Ludwigsburg_2024_IMG_1606.jpg",
+  "/media/galleri-ev3-gt-line-bak.webp": "Lisensiert bilde. Alexander Migl (Alexander-93) / Wikimedia Commons. CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Nedskalert og konvertert til WebP. https://commons.wikimedia.org/wiki/File:Kia_EV3_GT-Line_Automesse_Ludwigsburg_2024_IMG_1405.jpg",
+  "/media/galleri-ex30-cross-country-ultra-front.webp": "Lisensiert bilde. Chanokchon / Wikimedia Commons. CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Nedskalert og konvertert til WebP. https://commons.wikimedia.org/wiki/File:2025_Volvo_EX30_Cross_Country_Ultra_Twin_Motor_Performance.jpg"
 }

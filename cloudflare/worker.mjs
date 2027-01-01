@@ -1,9 +1,9 @@
 import { accessConfigured, hasAccess } from './access.mjs';
 import { availableImages, cloudPhotoPattern, loadEditor, loadLive, updateEditor } from './catalog-store.mjs';
-import { errorPage, getPagePaths, publicCatalog, renderPage, schema } from '../src/site.mjs';
+import { errorPage, publicCatalog, renderPage, schema, sitemapXml } from '../src/site.mjs';
+import { robotsTxt, siteOrigin } from '../src/seo.mjs';
 import { validateCatalog } from '../src/catalog.mjs';
 import { approvedStaticMedia, imagePaths, mediaPermissions } from '../src/media.mjs';
-import { esc } from '../public/view.js';
 import { mobileCatalog } from '../src/mobile-catalog.mjs';
 
 const noStore = {'Cache-Control':'no-store'};
@@ -12,6 +12,9 @@ const responseHeaders = {'X-Content-Type-Options':'nosniff','Referrer-Policy':'s
 const html = (text,status=200,headers={}) => new Response(text,{status,headers:{...responseHeaders,...headers,'Content-Type':'text/html; charset=utf-8'}});
 const json = (value,status=200,headers=noStore) => Response.json(value,{status,headers:{...responseHeaders,...headers}});
 const appId = 'no.bilkjopsguide.app';
+const siteHost = new URL(siteOrigin).hostname;
+// One D1 row can hold both the draft and live catalog and must fit within 2 MB.
+const catalogRequestLimit = 4 * 1024 * 1024;
 
 function appAssociation(request, env, apple) {
   const team = env.BILGUIDE_APPLE_TEAM_ID;
@@ -123,7 +126,7 @@ async function studio(request,url,env,authorize) {
     if (path==='/studio/api/image') return upload(request,env.DB);
     if (path!=='/studio/api/draft' && path!=='/studio/api/publish') return json({message:'Ukjent adresse.'},404);
     if (!request.headers.get('content-type')?.startsWith('application/json')) return json({message:'Forventet JSON.'},415);
-    const bytes = await readLimited(request,980_000);
+    const bytes = await readLimited(request,catalogRequestLimit);
     let body;
     try { body=JSON.parse(new TextDecoder().decode(bytes)); }
     catch { return json({message:'Ugyldig JSON.'},400); }
@@ -154,23 +157,23 @@ async function studio(request,url,env,authorize) {
   return new Response(request.method==='HEAD'?null:result.body,{status:result.status,headers});
 }
 
-function siteMap(url,data) {
-  const links = getPagePaths(data).map(path=>'<url><loc>'+esc(new URL(path,url.origin).href)+'</loc></url>');
-  return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+links.join('')+'</urlset>',
-    {headers:{'Content-Type':'application/xml; charset=utf-8','Cache-Control':'no-cache'}});
-}
-
 export function createWorker(authorize=hasAccess) {
   return {
     async fetch(request,env) {
       const url = new URL(request.url);
       const path = url.pathname;
-      const indexable=env.SITE_INDEXABLE!=='false';
+      const indexable=env.SITE_INDEXABLE!=='false' && !url.hostname.endsWith('.workers.dev');
       try {
         if (path==='/studio' && request.method==='GET') return Response.redirect(new URL('/studio/',url),308);
         if (path.startsWith('/studio/')) return await studio(request,url,env,authorize);
         if (path==='/_studio' || path.startsWith('/_studio/')) return new Response(null,{status:404});
         if (!['GET','HEAD'].includes(request.method)) return json({message:'Metoden støttes ikke.'},405);
+        if (indexable && (url.hostname==='www.'+siteHost || url.hostname===siteHost && url.protocol!=='https:')) {
+          const target = new URL(siteOrigin);
+          target.pathname = path;
+          target.search = url.search;
+          return Response.redirect(target,308);
+        }
         if (path==='/.well-known/apple-app-site-association') return appAssociation(request,env,true);
         if (path==='/.well-known/assetlinks.json') return appAssociation(request,env,false);
         if (cloudPhotoPattern.test(path)) {
@@ -182,23 +185,24 @@ export function createWorker(authorize=hasAccess) {
         }
         if (path==='/api/v1/schema.json') return json(schema,200,publicData);
         if (path.startsWith('/api/')) return json({message:'Ukjent adresse.'},404);
-        if (path==='/sitemap.xml') return siteMap(url,await loadLive(env.DB));
-        if (path==='/robots.txt') return new Response(indexable
-          ? 'User-agent: *\nDisallow: /studio/\nSitemap: '+new URL('/sitemap.xml',url).href+'\n'
-          : 'User-agent: *\nDisallow: /\n',{headers:{'Content-Type':'text/plain; charset=utf-8'}});
-        if (path.includes('.')) return await env.ASSETS.fetch(request);
+        if (path==='/sitemap.xml') return new Response(request.method==='HEAD' ? null : sitemapXml(await loadLive(env.DB)),
+          {headers:{'Content-Type':'application/xml; charset=utf-8','Cache-Control':'no-cache'}});
+        if (path==='/robots.txt') return new Response(request.method==='HEAD' ? null : robotsTxt(indexable),
+          {headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-cache'}});
+        const pagePath = path.replace(/\/index\.html$/,'/');
+        if (pagePath.includes('.') && pagePath!=='/404.html') return await env.ASSETS.fetch(request);
         const data = await loadLive(env.DB);
-        const canonical = path.endsWith('/') ? path : path+'/';
+        const canonical = pagePath.endsWith('/') ? pagePath : pagePath+'/';
         const page = renderPage(canonical,data,{query:url.searchParams});
         if (page && canonical!==path) { url.pathname=canonical; return Response.redirect(url,308); }
         const headers={'Cache-Control':'no-cache'};
-        if (!indexable) headers['X-Robots-Tag']='noindex';
+        if (!indexable || !page) headers['X-Robots-Tag']='noindex';
         return html(request.method==='HEAD'?null:page || errorPage(),page?200:404,headers);
       } catch(error) {
         if (error.status) return json({message:error.message},error.status);
-        console.error('Bilkjøpsguide:',error.message);
+        console.error('Bilkjøpsguiden:',error.message);
         return path.includes('/api/') ? json({message:'Dataene er midlertidig utilgjengelige.'},503)
-          : html('<h1>Bilkjøpsguide er midlertidig utilgjengelig</h1><p>Prøv igjen om litt.</p>',503,noStore);
+          : html('<h1>Bilkjøpsguiden er midlertidig utilgjengelig</h1><p>Prøv igjen om litt.</p>',503,noStore);
       }
     }
   };

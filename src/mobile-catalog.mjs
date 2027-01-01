@@ -1,7 +1,8 @@
 // Public catalog projection. Variant IDs, offer IDs and revision come from v1.
 const carFields = `id brand model trim price priceType priceUntil checked verified fuel body drive range boot seats tow
-  charging chargeMinutes lengthMm widthMm mirrorWidthMm availability image featured source specSource maker
-  energyUse fuelUse equipment equipmentSource dimensionsSource chargeTimeSource deliveryContext`.split(/\s+/);
+  charging chargeMinutes lengthMm widthMm mirrorWidthMm availability image imageSource gallery featured source specSource maker
+  energyUse fuelUse equipment equipmentSource dimensionsSource chargeTimeSource deliveryContext
+  servicePlan serviceMonths serviceKm serviceSource serviceNote`.split(/\s+/);
 const offerFields = `id car kind price source verified checked start end financePrice minDeposit loanYears afterRate
   rate months setup monthlyFee setupFinanced`.split(/\s+/);
 const pick = (item, fields) => Object.fromEntries(fields

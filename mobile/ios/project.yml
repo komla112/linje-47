@@ -7,16 +7,19 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "6"
+    CURRENT_PROJECT_VERSION: "9"
 targets:
   Bilkjopsguide:
     type: application
     platform: iOS
     sources:
       - App
+      - Shared
       - path: ../generated/site
         type: folder
         buildPhase: resources
+    dependencies:
+      - target: CarShare
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: no.bilkjopsguide.app
@@ -24,10 +27,27 @@ targets:
         CODE_SIGN_ENTITLEMENTS: App/Guide.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"
+  CarShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - CarShare
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: no.bilkjopsguide.app.car-share
+        INFOPLIST_FILE: CarShare/Info.plist
+        CODE_SIGN_ENTITLEMENTS: CarShare/CarShare.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
   BilkjopsguideUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: UITests
+    sources:
+      - UITests
+      - path: ../qa/journey-seven.js
+        buildPhase: resources
     dependencies:
       - target: Bilkjopsguide
     settings:

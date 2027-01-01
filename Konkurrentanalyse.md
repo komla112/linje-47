@@ -1,4 +1,6 @@
-# Bilkjøpsguide
+# Bilkjøpsguiden
+
+[Internasjonal gjennomgang med skjermbilder og endringer i Bilkjøpsguiden](research/Internasjonal-konkurrentanalyse.md)
 
 ## Konkurrentanalyse og prioriteringer
 
@@ -12,7 +14,7 @@ Kjøperen må ta tre beslutninger. Først hvilke biler som faktisk dekker behove
 
 ### Konkurrenter
 
-| Tjeneste | Styrke | Mulighet for Bilkjøpsguide |
+| Tjeneste | Styrke | Mulighet for Bilkjøpsguiden |
 | --- | --- | --- |
 | Norsk elbilforening | Elbilvelgeren har omfattende tekniske filtre, inkludert rekkevidde, bagasje, henger og lading. | Ta med de viktigste filtrene i første visning og koble riktig variant til kjøpsvilkårene. [Elbilvelgeren](https://elbil.no/Elbilvelgeren/) |
 | NAF | Elbilguiden gir målte resultater for rekkevidde og lading fra El Prix. | Bruk et fast WLTP-felt i katalogen. Eventuell målt rekkevidde bør få separate felter per test, sesong og testvariant. [NAFs elbilguide](https://www.naf.no/bilguiden) |
@@ -43,7 +45,7 @@ Konkurrentene har allerede flere av funksjonene isolert sett. Den viktigste prod
 
 ### Kontroll med tre realistiske kjøpsbehov
 
-Katalogen ble testet med registrerte priser og spesifikasjoner 11. desember 2026. Antall treff gjelder bilvarianter i Bilkjøpsguide og avhenger av hvor komplett de enkelte feltene er.
+Katalogen ble testet med registrerte priser og spesifikasjoner 11. desember 2026. Antall treff gjelder bilvarianter i Bilkjøpsguiden og avhenger av hvor komplett de enkelte feltene er.
 
 | Kjøpsbehov | Resultat i katalogen | UX og datakvalitet |
 | --- | --- | --- |
@@ -60,4 +62,4 @@ Et regneeksempel over åtte år med 50 000 kr egenkapital i begge alternativer o
 | Kontantpris på 310 000 kr med ordinært lån på 7,50 % nominelt | 3 610 kr i 96 måneder | 396 541 kr |
 | Bilpris på 350 000 kr ved kampanjelån med 1,99 % i tre år, deretter 7,50 % | 3 383 kr i 36 måneder, deretter 3 868 kr | 403 888 kr |
 
-Kampanjelånet starter med 227 kr lavere månedsbeløp, men samlet utlegg er 7 347 kr høyere. Derfor viser Bilkjøpsguide begge månedsperioder, lar kjøperen oppgi to bilpriser og regner med gebyrer. Tallene over illustrerer kalkulatoren og gjelder et konstruert kjøpstilbud.
+Kampanjelånet starter med 227 kr lavere månedsbeløp, men samlet utlegg er 7 347 kr høyere. Derfor viser Bilkjøpsguiden begge månedsperioder, lar kjøperen oppgi to bilpriser og regner med gebyrer. Tallene over illustrerer kalkulatoren og gjelder et konstruert kjøpstilbud.

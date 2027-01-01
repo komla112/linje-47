@@ -1,4 +1,4 @@
-# Bilkjøpsguide
+# Bilkjøpsguiden
 
 Norsk nybilguide med filtrert modelloversikt, variantbaserte bilsider, favoritter, sammenligning, priser, kampanjer, billånskalkulator, kjøpsguide og nyheter. Bilvariantene bruker samme felter og enheter på nettsiden og i mobilappene.
 
@@ -22,17 +22,17 @@ I biloversikten kan du velge **Kinesiske elbilmerker**, **Kommende biler** og **
 
 ## Kjøpsreisen og appen
 
-[Bilkjøpsguide for iOS og Android](mobile/README.md) har egne mobilskjermer, delingsmeny, snarveier og kalender. Appene bruker katalogen, bilvelgeren og eierkostnadsmodellen fra dette prosjektet.
+[Bilkjøpsguiden for iOS og Android](mobile/README.md) har egne mobilskjermer, delingsmeny, snarveier og kalender. Appene bruker katalogen, bilvelgeren og eierkostnadsmodellen fra dette prosjektet.
 
 - **Bilvelger** bruker kravene dine til å finne relevante modeller. Hvert treff viser én variant per modell. Ved et fast budsjett vises biler med referansepris i listen over opplysninger som må avklares.
 - **Vintertest** i menyen åpner en søkbar oversikt med modellbilder, vinterrekkevidde, ladetid og kilder. Fra samme side kan du legge matchede varianter til sammenligning. **Fremhev på bilkort** i biloversikten viser valgt egenskap uten å endre søk eller sortering. [Les om vinterdataene](research/Vintertester.md).
-- **Lagrede søk** i biloversikten åpner samme filtre igjen med katalogen som er tilgjengelig. Under **Lagrede biler** kan du notere prøvekjøring og lagre et skriftlig tilbud for hver variant. En gyldig kontantpris kan brukes i eierkostnaden med ordinær finansiering. Søket og notatene lagres på enheten.
+- **Lagret** samler favoritter, lagrede søk og snarveien til siste beregning på nettsiden. Bruk **Lagre søket** i biloversikten for å åpne de samme filtrene senere. På lagrede biler kan du notere prøvekjøring og lagre et skriftlig tilbud. En gyldig kontantpris kan brukes i eierkostnaden med ordinær finansiering. Opplysningene lagres i nettleseren.
 - **Prisstatus** følger bilen fra søkeresultat til sammenligning og kalkulator. Velg **Kun priser sjekket hos bilmerket** når du vil bruke kun den aktive prisen som er bekreftet mot produsenten eller importøren. Forvent endringer i levering, lagerstatus og tilvalg.
 - **Sammenligning** kan ta de valgte bilvariantene direkte videre til **Eierkostnad**. Du ser gjennomsnittlig eierkostnad, betaling ved kjøp og det som går ut av kontoen per måned. Ved et kampanjelån kan du legge inn gebyrene som mangler. Startsatsene er redigerbare regneeksempler. For en ladbar hybrid fyller du inn eget forbruk for kjøring på strøm og drivstoff.
 - **Billån** kan sammenligne ordinært lån og kampanjelån med egne priser, egenkapital og løpetid. Totalsammenligningen vises når gebyrene for begge lån er kjent. Ved en utløpt kampanjelenke kan du bruke kalkulatoren med egne vilkår.
 - **Lading** i eierkostnaden kan beregnes med egen hjemmepris, pris borte og andel strøm ladet borte. Andelen gjelder energimengden som lades, slik at kalkulatoren kan regne ut en gjennomsnittspris per kWh.
-- **Installer appen** fra nettsiden på HTTPS eller en lokal forhåndsvisning i nettlesere som støtter installasjon. Den installerte webappen åpner samme guide. Favoritter, bilvalg og egne tall lagres på enheten. Når nettforbindelsen faller ut, kan appen vise lagrede offentlige sider. Prisene hentes på nytt når du åpner guiden med nett.
-- HTML filen fra offline eksporten kan åpnes direkte og inneholder en kopi av katalogen fra bygget. Nettstedet med installasjon og redigering leveres i prosjektet.
+- **Mobilappene for iOS og Android** leveres som egne apper. De har en innebygget katalog og åpner kjøpsverktøyene også ved nettutfall.
+- HTML-filen for lokal forhåndsvisning kan åpnes direkte og inneholder en kopi av katalogen fra bygget.
 
 Kildekatalogen og prosjektpakken for nettutgaven inneholder bilder med registrert publiseringsgrunnlag.
 
@@ -48,6 +48,12 @@ GitHub kjører testene og bygger nettsiden ved endringer i **main**. Når Cloudf
 
 Se den offisielle veiledningen for [Cloudflare Workers med GitHub Actions](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/).
 
+## Google Search og Bing
+
+Den foretrukne adressen er `https://bilkjopsguiden.no`. Nettstedet bygger `/sitemap.xml` og `/sidekart/` fra de samme offentlige sidene som leveres i HTML. Ved publisering i D1 får sidekartene automatisk med nye publiserte artikler og bilvarianter. Arbeidsadresser for filtre, lagrede biler og utfylte beregninger holdes utenfor søkeindeksen.
+
+Send [det offentlige XML-sidekartet](https://bilkjopsguiden.no/sitemap.xml) i [Google Search Console](https://search.google.com/search-console/) og [Bing Webmaster Tools](https://www.bing.com/webmasters/). `robots.txt` peker også til sidekartet. Den offentlige IndexNow-verifiseringsfilen ligger i `public/`. Ved senere oppdateringer kan de endrede adressene varsles gjennom [IndexNow](https://www.indexnow.org/documentation). Følg indekseringsstatusen i søkemotorenes verktøy.
+
 ## Redaktørutgave på Cloudflare
 
 Cloudflare versjonen bruker Workers til å levere nettsidene, Static Assets til stil, bilder og skript, D1 til katalog og utkast, og Access til redaktørinnlogging. Når en redaktør publiserer, oppdateres nettstedet og katalogens API fra D1 uten ny utrulling av kode.
@@ -59,7 +65,7 @@ Cloudflare versjonen bruker Workers til å levere nettsidene, Static Assets til 
 3. Legg en Access-applikasjon på **/studio** og **/studio/** med understiene på prøvedomenet. Gi de aktuelle redaktørene tilgang. Under **env.staging.vars**, fyll inn **ACCESS_TEAM** med teamnavnet foran **.cloudflareaccess.com** og **ACCESS_AUDIENCE** med applikasjonens AUD-verdi. Worker validerer tilgangen også på alternative adresser.
 4. Kjør **npm run cloudflare:check -- --env staging**. Når prøveadressen er klar, kjør **npm run cloudflare:deploy:staging** og koble prøvedomenet til prøvemiljøets Worker.
 5. Kjør **npm run cloudflare:smoke -- https://prøvedomenet-ditt.no --expect-noindex**. Logg inn på prøvemiljøets **/studio/**, lagre en artikkel som utkast og sjekk at den offentlige siden viser forrige versjon. Publiser prøveartikkelen og sjekk artikkelen og katalog-API-et.
-6. Test bilvelger, sammenligning og installasjon på iPhone og Android fra prøveadressen. Dokumenter hva som er testet i **Prosjektmal.md**. For produksjon fyller du tilsvarende inn rotfeltene i **wrangler.jsonc** og kjører **npm run cloudflare:deploy** når domenet skal åpnes.
+6. Test bilvelger og sammenligning på prøveadressen. Bruk egne installasjonsbygg til å teste mobilappene på iPhone og Android. Dokumenter hva som er testet i **Prosjektmal.md**. For produksjon fyller du tilsvarende inn rotfeltene i **wrangler.jsonc** og kjører **npm run cloudflare:deploy** når domenet skal åpnes.
 
 Til lokal Cloudflare simulering kan du kjøre **npm run cloudflare:local**. Den lokale Node editoren fra **npm start** kan brukes uten Cloudflare konto.
 
@@ -96,7 +102,9 @@ Ved kodefeil kan du velge en tidligere Worker-versjon i Cloudflare. Ved behov fo
 
 Én variant har én stabil ID. Kampanjer og relaterte artikler viser til ID-en. Priser er NOK, renter er prosentverdier, og datoer bruker ISO-format. **null** brukes når en måleverdi mangler eller ikke er relevant. **price** er registrert grunnpris, mens en aktiv priskampanje kan overstyre den fram til sluttdagen. Bruk den separate finansieringsprisen fra et rentetilbud når den er oppgitt.
 
-Bilens serviceintervall kommer fra den registrerte servicekilden. Service vises med oppgitt tids- og kilometergrense når disse finnes. For en bil med oppgavebasert vedlikehold kan du oppgi produsentens plan.
+Under **Filtre → Serviceintervall** kan du bruke hurtigvalg, skrive egne grenser for tid og kjørelengde eller velge type serviceplan. Bilkortene fremhever intervallet når du filtrerer eller sorterer på service. I appen viser **Sammenlign → Service** intervall og kilde for hver valgt variant.
+
+Oppgi servicekilden sammen med dokumenterte grenser. Bruk servicemerknaden til å forklare avvik for første ettersyn eller kilde fra et annet marked. Oppgi type serviceplan for behovsstyrt eller oppgavebasert vedlikehold. Når opplysningene mangler, viser guiden **Ikke bekreftet**.
 
 ## Verifisering
 

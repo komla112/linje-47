@@ -1,4 +1,4 @@
-import { carTitle, loan, marketPrice, today } from './core.js';
+import { carTitle, loan, marketPrice, measure, nok, today } from './core.js';
 
 const limits = {price:25000000,range:1500,seats:12,boot:5000,tow:5000};
 const priorityValue = {
@@ -22,9 +22,9 @@ export function buyerCriteria(values) {
   return out;
 }
 
-export function buyerMatches(data,values,date=today()) {
-  const needs = buyerCriteria(values);
+export function matchingBuyerVariants(data,needs,date=today()) {
   const results = {confirmed:[],uncertain:[]};
+  const required = ['range','seats','boot','tow'].filter(key=>needs[key]!==undefined);
   for (const car of data.cars) {
     if (car.availability==='Kommende' || needs.fuel && car.fuel!==needs.fuel || needs.awd && car.drive!=='Firehjulstrekk') continue;
     if (needs.range && car.fuel!=='Elbil' && car.fuel!=='Ladbar hybrid') continue;
@@ -32,7 +32,6 @@ export function buyerMatches(data,values,date=today()) {
     if (needs.verified && !verified) continue;
     if (price!==null && needs.price && price>needs.price) continue;
 
-    const required = ['range','seats','boot','tow'].filter(key=>needs[key]!==undefined);
     if (required.some(key=>numeric(car[key]) && car[key]<needs[key])) continue;
     const missing = required.filter(key=>!numeric(car[key]));
     if (!numeric(price) || (needs.price && !verified)) missing.push('price');
@@ -40,6 +39,14 @@ export function buyerMatches(data,values,date=today()) {
     const item = {car,price,missing};
     results[missing.length ? 'uncertain' : 'confirmed'].push(item);
   }
+  return results;
+}
+
+const buyerModel = ({car}) => car.brand + ' ' + car.model;
+
+export function buyerMatches(data,values,date=today()) {
+  const needs = buyerCriteria(values);
+  const results = matchingBuyerVariants(data,needs,date);
   const key = priorityValue[needs.priority];
   const compare = (a,b) => {
     const av = a.price==null && needs.priority==='price' ? -Infinity : key(a)??-Infinity;
@@ -52,12 +59,42 @@ export function buyerMatches(data,values,date=today()) {
   for (const group of Object.values(results)) {
     group.sort(compare);
     for (let i=0;i<group.length;) {
-      const model = group[i].car.brand+' '+group[i].car.model;
+      const model = buyerModel(group[i]);
       if (seen.has(model)) group.splice(i,1);
       else { seen.add(model);i++; }
     }
   }
   return results;
+}
+
+const adjustmentText = {
+  price:value=>value ? 'Øk budsjettet til ' + nok(value) : 'Fjern maksprisen',
+  range:value=>value ? 'Tillat fra ' + measure(value,'km WLTP') : 'Fjern kravet til rekkevidde',
+  boot:value=>value ? 'Tillat fra ' + measure(value,'l bagasje') : 'Fjern kravet til bagasjeplass',
+  tow:value=>value ? 'Tillat fra ' + measure(value,'kg hengervekt') : 'Fjern kravet til hengervekt',
+  seats:value=>value ? 'Tillat fra ' + measure(value,'seter') : 'Fjern kravet til seter',
+  fuel:()=> 'Tillat alle drivstofftyper',
+  awd:()=> 'Tillat andre drivhjul',
+  verified:()=> 'Tillat priser som må bekreftes'
+};
+
+export function buyerAdjustments(data,values,date=today()) {
+  const needs = buyerCriteria(values);
+  return Object.keys(adjustmentText).flatMap(key=>{
+    if (!needs[key]) return [];
+    const next = {...needs};
+    delete next[key];
+    const initial = matchingBuyerVariants(data,key==='price' ? {...next,verified:true} : next,date);
+    const bounds = initial.confirmed.map(item=>key==='price' ? item.price : item.car[key]).filter(numeric);
+    const value = key==='price' && bounds.length ? Math.ceil(Math.min(...bounds)) :
+      limits[key] && bounds.length ? Math.floor(Math.max(...bounds)) : null;
+    if (value>0) next[key]=value;
+    const matches = matchingBuyerVariants(data,next,date);
+    const count = new Set(matches.confirmed.map(buyerModel)).size;
+    const uncertain = key==='verified' && !count ? new Set(matches.uncertain.map(buyerModel)).size : 0;
+    const distance = value ? Math.abs(value-needs[key])/needs[key] : 1;
+    return count || uncertain ? [{key,value,count,uncertain,distance,label:adjustmentText[key](value)}] : [];
+  }).sort((a,b)=>Number(!a.count)-Number(!b.count) || a.distance-b.distance || b.count-a.count).slice(0,3);
 }
 
 export function buyerCatalogLink(values) {
@@ -99,13 +136,24 @@ export function purchaseSelection(car, fields) {
   return {equipment,extras,additional,delivery,added:extras+(additional??0)+(delivery??0)};
 }
 
-export function purchaseLoanLink(car,offer,selection) {
-  const query = new URLSearchParams({bil:car.id});
-  if (offer) query.set('tilbud',offer.id);
+export function writePurchaseSelection(query,selection) {
+  for (const name of ['utstyr','tillegg','levering']) query.delete(name);
   for (const item of selection.equipment) query.append('utstyr',item.id);
   if (selection.additional != null) query.set('tillegg',selection.additional);
   if (selection.delivery != null) query.set('levering',selection.delivery);
+}
+
+export function purchaseLoanLink(car,offer,selection) {
+  const query = new URLSearchParams({bil:car.id});
+  if (offer) query.set('tilbud',offer.id);
+  writePurchaseSelection(query,selection);
   return '/finansiering/?'+query;
+}
+
+export function purchaseOwnershipLink(car,selection) {
+  const query = new URLSearchParams({biler:car.id});
+  if (selection?.added > 0) writePurchaseSelection(query,selection);
+  return '/eierkostnad/?'+query;
 }
 
 export function priceWithAdditions(price,selection) {
@@ -122,12 +170,89 @@ export function campaignPreview(offer,base,selection) {
   return quote.phases?.length ? {price,deposit,quote} : null;
 }
 
+export const defaultCostSettings = Object.freeze({
+  years:5, annualKm:12000, depositPercent:20, rate:6.5, termYears:5, setup:0, monthlyFee:0, otherAnnual:0,
+  electricityPrice:2, chargeAwayPercent:20, awayElectricityPrice:5, fuelPrice:22
+});
+
+export const ownershipAmountLabels = Object.freeze({
+  monthly:'Eierkostnad per måned',
+  monthlyPayments:'Ut av konto per måned i starten',
+  cashAtPurchase:'Betales ved kjøp'
+});
+
+export function defaultOwnershipCar(car) {
+  const electric = car.fuel==='Elbil';
+  const plugIn = car.fuel==='Ladbar hybrid';
+  return {
+    resalePercent:50, insuranceAnnual:10000, serviceAnnual:5000,
+    powerShare:electric ? 100 : plugIn ? 50 : 0,
+    energyUse:electric ? car.energyUse : null,
+    fuelUse:electric || plugIn ? null : car.fuelUse
+  };
+}
+
+export function ownershipDeposit(settings,price) {
+  const tradeIn = Math.min(price,settings.tradeIn ?? 0);
+  const cashDeposit = Math.min(price-tradeIn,settings.depositCash ?? price*settings.depositPercent/100);
+  return {tradeIn,cashDeposit,deposit:cashDeposit+tradeIn};
+}
+
+function loanDuringOwnership(financing,years,setup,monthlyFee,setupFinanced) {
+  const term = financing.phases.reduce((sum,phase)=>sum+phase.months,0);
+  const months = Math.min(years*12,term);
+  let elapsed = 0;
+  let debt = financing.principal;
+  let interest = 0;
+  let installments = 0;
+  for (const phase of financing.phases) {
+    const applied = Math.min(phase.months,months-elapsed);
+    for (let month=0;month<applied;month++) {
+      const charge = debt*phase.rate/1200;
+      interest += charge;
+      debt = Math.max(0,debt+charge-(phase.amount-monthlyFee));
+    }
+    installments += phase.amount*applied;
+    elapsed += applied;
+  }
+  const fees = months > 0 ? setup+monthlyFee*months : 0;
+  const upfrontFee = financing.principal && !setupFinanced ? setup : 0;
+  const remainingDebt = months === term ? 0 : debt;
+  return {remainingDebt,interest,fees,upfrontFee,paid:installments+upfrontFee};
+}
+
+export function ownershipLoanOptions(settings, ordinaryPrice, offer, campaignPrice) {
+  const calculate = (price,promotion) => {
+    const years = promotion ? promotion.loanYears : settings.termYears;
+    if (!numeric(price) || price<=0) return {issue:'price'};
+    if (!Number.isInteger(years) || years<=0) return {price,issue:'term'};
+    const {deposit} = ownershipDeposit(settings,price);
+    const minimum = price*(promotion?.minDeposit ?? 0)/100;
+    if (deposit<minimum) return {price,years,deposit,minimum,issue:'equity'};
+    const setup = promotion ? promotion.setup : settings.setup;
+    const monthlyFee = promotion ? promotion.monthlyFee : settings.monthlyFee;
+    const setupFinanced = promotion?.setupFinanced === true;
+    const quote = financingQuote({
+      price,deposit,years,rate:promotion ? promotion.afterRate : settings.rate,
+      introRate:promotion?.rate,introMonths:promotion?.months ?? 0,
+      setup,monthlyFee,setupFinanced
+    },{requiresLoan:Boolean(promotion)});
+    const period = quote.phases && Number.isInteger(settings.years) && settings.years>0
+      ? loanDuringOwnership(quote,settings.years,setup??0,monthlyFee??0,setupFinanced) : null;
+    const paid = period ? deposit+period.paid : null;
+    return {price,years,deposit,quote,period:period && {
+      paid,remainingDebt:period.remainingDebt,settlementTotal:paid+period.remainingDebt
+    },issue:quote.needsLoan ? 'cash' : quote.phases ? '' : 'terms'};
+  };
+  return {standard:calculate(ordinaryPrice,null),campaign:calculate(campaignPrice,offer)};
+}
+
 export function ownershipCost(settings,car) {
   const {years,annualKm,electricityPrice,fuelPrice,depositPercent,termYears,rate,setup,monthlyFee,otherAnnual} = settings;
-  const {chargeAwayPercent=0,awayElectricityPrice} = settings;
+  const {chargeAwayPercent=0,awayElectricityPrice,tradeIn:tradeInInput} = settings;
   const {price,resalePercent,powerShare,energyUse,fuelUse,insuranceAnnual,serviceAnnual} = car;
   const valid = values=>values.every(value=>numeric(value) && value>=0);
-  if (!valid([years,annualKm,fuelPrice,depositPercent,termYears,rate,setup,monthlyFee,otherAnnual,price,resalePercent,powerShare,insuranceAnnual,serviceAnnual])
+  if (!valid([years,annualKm,fuelPrice,depositPercent,termYears,rate,setup,monthlyFee,otherAnnual,price,resalePercent,powerShare,insuranceAnnual,serviceAnnual,tradeInInput ?? 0,settings.depositCash ?? 0])
     || !Number.isInteger(years) || years<1 || years>15 || !Number.isInteger(termYears) || termYears<1 || termYears>15
     || powerShare>100 || resalePercent>100 || depositPercent>100 || rate>50 || price<=0) return null;
   const electricKm = annualKm*powerShare/100;
@@ -136,31 +261,18 @@ export function ownershipCost(settings,car) {
     || fuelKm>0 && !valid([fuelUse])) return null;
 
   const promotion = car.promotion;
-  if (promotion && (depositPercent===100 || depositPercent<promotion.minDeposit)) return null;
+  const {cashDeposit,deposit,tradeIn} = ownershipDeposit(settings,price);
+  if (promotion && (deposit>=price || deposit<price*promotion.minDeposit/100)) return null;
   const term = promotion && Number.isInteger(promotion.loanYears) ? promotion.loanYears : termYears;
   const initialFee = promotion ? (promotion.setup??0) : setup;
   const monthlyCharge = promotion ? (promotion.monthlyFee??0) : monthlyFee;
-  const deposit = price*depositPercent/100;
   const financing = loan({
     price,deposit,years:term,rate:promotion?.afterRate ?? rate,setup:initialFee,monthlyFee:monthlyCharge,
     introRate:promotion?.rate,introMonths:promotion?.months ?? 0,setupFinanced:promotion?.setupFinanced ?? false
   });
   if (!financing) return null;
   const horizon = 12*years;
-  let financedMonths = 0;
-  let debt = financing.principal;
-  let interest = 0;
-  for (const phase of financing.phases) {
-    const applied = Math.min(phase.months,horizon-financedMonths);
-    for (let month=0;month<applied;month++) {
-      const charge = debt*phase.rate/1200;
-      interest += charge;
-      debt = Math.max(0,debt+charge-(phase.amount-monthlyCharge));
-    }
-    financedMonths+=applied;
-  }
-  if (financedMonths===term*12) debt=0;
-  const fees = financedMonths>0 ? initialFee+monthlyCharge*financedMonths : 0;
+  const {remainingDebt,interest,fees,upfrontFee} = loanDuringOwnership(financing,years,initialFee,monthlyCharge,promotion?.setupFinanced);
 
   const resale = price*resalePercent/100;
   const depreciation = price-resale;
@@ -175,8 +287,8 @@ export function ownershipCost(settings,car) {
   const monthlyRunning = annualRunning/12;
   return {price,resale,depreciation,interest,fees,energy:yearEnergy*years,insurance:insuranceAnnual*years,
     service:serviceAnnual*years,other:otherAnnual*years,total,monthly:total/horizon,
-    loanMonthly,loanLater,monthlyRunning,remainingDebt:debt,deposit,
-    cashAtPurchase:deposit+(financing.principal && !promotion?.setupFinanced ? initialFee : 0),
+    loanMonthly,loanLater,monthlyRunning,remainingDebt,deposit,tradeIn,financed:financing.principal,
+    cashAtPurchase:cashDeposit+upfrontFee,
     monthlyPayments:loanMonthly+monthlyRunning,
     monthlyPaymentsLater:loanLater==null?null:loanLater+monthlyRunning,
     missingFees:Boolean(promotion && (promotion.setup==null || promotion.monthlyFee==null))};

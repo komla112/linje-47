@@ -1,4 +1,5 @@
 import { specs } from '../public/specs.js';
+import { servicePlans } from '../public/core.js';
 
 export const idPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const bodyTypes = ['Småbil', 'Kompaktbil', 'SUV', 'Sedan', 'Stasjonsvogn', 'Flerbruksbil','Coupé','Kabriolet','Pickup', 'Personbil'];
@@ -58,9 +59,20 @@ export function validateCatalog(data, hasMedia) {
     say(optional(car.dimensionsSource,safeURL) && ([car.lengthMm,car.mirrorWidthMm].every(value=>value==null) || safeURL(car.dimensionsSource)), 'bilens mål krever en kildelenke med HTTPS.');
     say(optional(car.chargeTimeSource,value=>safeURL(value) && car.chargeMinutes!=null), 'kilde for oppgitt ladetid krever ladetid og en kildelenke med HTTPS.');
     say(optional(car.batteryBasis,value => ['Netto','Brutto','Ikke spesifisert'].includes(value)), 'velg grunnlag for batterimåling.');
-    say(optional(car.servicePlan,value=>['Fast intervall','Etter serviceindikator','Etter vedlikeholdsplan'].includes(value)), 'velg serviceplan.');
+    say(optional(car.servicePlan,value=>servicePlans.includes(value)), 'velg serviceplan.');
     say(media(car.image) && optional(car.imageSource, safeURL), 'velg et bilde som finnes i mediebiblioteket, og bruk HTTPS i bildekilden.');
+    if (car.gallery != null) {
+      const {pictured,note,photos} = car.gallery;
+      say(line(pictured) && optional(note,text=>line(text,260)) &&
+        Array.isArray(photos) && photos.length>0 && photos.length<=12 &&
+        photos.every(photo=>photo && typeof photo.image==='string' && photo.image && media(photo.image) &&
+          line(photo.subject,80) && line(photo.credit) && safeURL(photo.source) &&
+          line(photo.license,80) && safeURL(photo.licenseUrl) && optional(photo.changes,line)) &&
+        new Set(photos.map(photo=>photo.image)).size===photos.length,
+      'galleribilder krever motiv, fotograf, bildekilde og lisens.');
+    }
     say(optional(car.note, value => line(value, 2000)), 'merknaden er for lang.');
+    say(optional(car.serviceNote,value=>line(value,400)), 'servicemerknaden er for lang.');
     say(optional(car.summary, value => line(value, 400)), 'modellomtalen er for lang.');
     say(optional(car.deliveryContext, value => line(value, 240)), 'leveringsopplysningen er for lang.');
     say(optional(car.equipmentSource,safeURL) && optional(car.equipmentChecked,validDate), 'oppgi gyldig utstyrskilde og kontrolldato.');

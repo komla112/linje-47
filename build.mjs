@@ -1,11 +1,12 @@
 import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { publishedArticles } from './public/view.js';
-import { errorPage, getPagePaths, publicCatalog, renderPage, schema } from './src/site.mjs';
+import { homeHeroImages, publishedArticles } from './public/view.js';
+import { errorPage, getPagePaths, publicCatalog, renderPage, schema, sitemapXml } from './src/site.mjs';
+import { robotsTxt } from './src/seo.mjs';
 import { validate } from './src/validate.mjs';
-import { stampPwa } from './src/pwa.mjs';
 import { mobileCatalog } from './src/mobile-catalog.mjs';
+import { galleryPaths } from './src/media.mjs';
 export { publicCatalog, schema } from './src/site.mjs';
 
 export const root = dirname(fileURLToPath(import.meta.url));
@@ -19,7 +20,7 @@ export async function createBuild(data, target) {
   if (problems.length) throw new Error(problems.join('\n'));
   await mkdir(target,{recursive:true});
   const mediaDir = join(publicPath,'media');
-  const usedImages = new Set(['/media/fjord.webp',...data.cars.map(car=>car.image),...publishedArticles(data).map(article=>article.image)].filter(Boolean));
+  const usedImages = new Set([...Object.values(homeHeroImages),...data.cars.map(car=>car.image),...galleryPaths(data.cars),...publishedArticles(data).map(article=>article.image)].filter(Boolean));
   await cp(publicPath,target,{
     recursive:true,
     filter:source=>!source.startsWith(mediaDir+sep) || usedImages.has('/media/'+source.slice(mediaDir.length+1))
@@ -29,15 +30,18 @@ export async function createBuild(data, target) {
     await mkdir(dirname(path),{recursive:true});
     await writeFile(path,value);
   };
-  await stampPwa(target,data);
   const published = publicCatalog(data);
-  await Promise.all([
-    write('api/v1/catalog.json',JSON.stringify(published)+'\n'),
-    write('api/v1/mobile.json',JSON.stringify(mobileCatalog(published))+'\n'),
-    write('api/v1/schema.json',JSON.stringify(schema,null,2)+'\n'),
-    write('404.html',errorPage()),
-    ...getPagePaths(data).map(path=>write(path.slice(1)+'index.html',renderPage(path,data)))
-  ]);
+  await write('api/v1/catalog.json',JSON.stringify(published)+'\n');
+  await write('api/v1/mobile.json',JSON.stringify(mobileCatalog(published))+'\n');
+  await write('api/v1/schema.json',JSON.stringify(schema,null,2)+'\n');
+  await write('sitemap.xml',sitemapXml(data));
+  await write('robots.txt',robotsTxt());
+  await write('404.html',errorPage());
+
+  // Keep only one rendered page in memory while its file is written.
+  for (const path of [...getPagePaths(data),'/lagret/']) {
+    await write(path.slice(1)+'index.html',renderPage(path,data));
+  }
 }
 
 export async function swapBuild(target) {

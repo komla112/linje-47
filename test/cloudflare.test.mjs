@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { approvedStaticMedia } from '../src/media.mjs';
 import { createWorker } from '../cloudflare/worker.mjs';
+import { loadEditor } from '../cloudflare/catalog-store.mjs';
 import { hasAccess } from '../cloudflare/access.mjs';
 
 const origin='https://bilkjopsguide.example';
@@ -77,6 +78,17 @@ const change = (path,value,headers={}) => visit(path,{
   method:'POST',
   headers:{...signIn(),origin,'content-type':'application/json',...headers},
   body:JSON.stringify(value)
+});
+
+test('the editor reads existing JSON snapshots and D1 byte arrays', async()=>{
+  const data = {version:1,cars:[],offers:[],articles:[]};
+  const json = JSON.stringify(data);
+  const compressed = new Response(json).body.pipeThrough(new CompressionStream('gzip'));
+  const bytes = Array.from(new Uint8Array(await new Response(compressed).arrayBuffer()));
+  for (const live_catalog of [json,bytes]) {
+    const db = {prepare:()=>({first:async()=>({live_catalog,revision:'existing'})})};
+    assert.deepEqual((await loadEditor(db)).data,data);
+  }
 });
 
 test('Worker serves catalog search, normal routes and API with no admin exposure',async()=>{

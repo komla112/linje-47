@@ -1,13 +1,26 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { checklist, httpsUrl, mobileResults, modelSuggestions, modelVariants, nearbyFilters, normalizeJourney, normalizeNote,
+import { checklist, comparisonSuggestions, httpsUrl, mobileResults, modelSuggestions, modelVariants, nearbyFilters, normalizeJourney, normalizeNote,
   priceWatch, quoteTotal, sharedRoute, validCatalog } from '../mobile/web/logic.js';
 import { createBackup, mergeBackup, parseBackup } from '../public/journey-backup.js';
-import { defaultCostSettings, ownershipScenarios } from '../mobile/web/ownership.js';
+import { defaultCostSettings } from '../public/purchase.js';
+import { ownershipScenarios } from '../mobile/web/ownership.js';
 import { publicCatalog } from '../src/site.mjs';
+import { mobileCatalog } from '../src/mobile-catalog.mjs';
+import { catalogFilters, resultHighlight, serviceIntervalLabel } from '../public/core.js';
+import { catalogHighlightFor, serviceComparisonLabel, serviceFilterFields, servicePanel, toggleServicePreset } from '../public/specs.js';
+import { localBundle } from '../src/local-bundle.mjs';
 
 const catalog = publicCatalog(JSON.parse(await readFile(new URL('../content/catalog.json', import.meta.url), 'utf8')));
+
+test('the local app bundle resolves multiline named imports with aliases', () => {
+  const logic = localBundle('logic', 'export const searchPageSize = 18;\nexport const cap = 90;');
+  const app = localBundle('app', "import { cap,\n  searchPageSize as pageSize } from 'logic';\nexport const sizes = [pageSize, cap];");
+  const modules = {};
+  Function('modules', logic + app)(modules);
+  assert.deepEqual(modules.app.sizes, [18,90]);
+});
 
 test('mobile search offers model names and separates a typo suggestion from actual matches',()=>{
   assert.equal(modelSuggestions(catalog.cars,'Volvo EX')[0],'Volvo EX30');
@@ -16,11 +29,74 @@ test('mobile search offers model names and separates a typo suggestion from actu
   assert.deepEqual(modelSuggestions(catalog.cars,'X',true),[]);
 });
 
+test('the comparison picker suggests distinct models of the same type within the search limits',()=>{
+  const date = '2026-12-27';
+  const base = {...catalog.cars[0],id:'chosen',model:'A',price:400000,verified:true,checked:date,priceUntil:null,
+    availability:'Oppført for salg',body:'SUV',fuel:'Elbil',range:490};
+  const cars = [base,
+    {...base,id:'same-model',trim:'Annen variant'},
+    {...base,id:'b-far',model:'B',price:420000},
+    {...base,id:'b-close',model:'B',price:405000},
+    {...base,id:'c',model:'C',price:410000},
+    {...base,id:'saved',model:'D'},
+    {...base,id:'wrong-body',model:'E',body:'Sedan'},
+    {...base,id:'short-range',model:'F',range:410},
+    {...base,id:'over-budget',model:'G',price:600000},
+    {...base,id:'incoming',model:'H',availability:'Kommende'},
+    {...base,id:'uncertain',model:'I',verified:false},
+    {...base,id:'other-fuel',model:'J',fuel:'Diesel'}
+  ];
+  const data = {cars,offers:[]};
+  const ids = (filters)=>comparisonSuggestions(data,[base],[cars[5]],filters,date).map(car=>car.id);
+  assert.deepEqual(ids({q:'A',range:'450',price:'500000'}),['b-close','c']);
+  assert.deepEqual(ids({range:'450',price:'500000',estimate:'1'}),['b-close','c','uncertain']);
+  assert.equal(comparisonSuggestions(data,[],[],{},date).length,3);
+});
+
+test('service filters and sorting use documented limits in the mobile catalog',()=>{
+  const common = {...catalog.cars[0],serviceMonths:null,serviceKm:null,servicePlan:null,serviceSource:null};
+  const source = 'https://example.com/service';
+  const data = mobileCatalog({...catalog,offers:[],cars:[
+    {...common,id:'fixed',serviceMonths:24,serviceKm:30000,serviceSource:source},
+    {...common,id:'time-only',serviceMonths:36,serviceSource:source},
+    {...common,id:'by-task',servicePlan:'Etter vedlikeholdsplan',serviceSource:source},
+    {...common,id:'unknown'}
+  ]});
+  const ids = filters => mobileResults(data,{...catalogFilters(filters),show:'variants'}).cars.map(car=>car.id);
+  assert.deepEqual(ids({serviceMonths:'24',serviceKm:'30000'}),['fixed']);
+  assert.deepEqual(ids({serviceMonths:'24',sort:'serviceMonths'}),['time-only','fixed']);
+  assert.deepEqual(ids({servicePlan:'Etter vedlikeholdsplan'}),['by-task']);
+  assert.deepEqual(ids({servicePlan:'Ikke bekreftet'}),['unknown']);
+  assert.deepEqual(catalogFilters({serviceMonths:'121',serviceKm:'-15000',servicePlan:'ugyldig'}),{});
+  assert.equal(data.cars[0].serviceSource,source);
+  assert.match(serviceIntervalLabel(data.cars[0]),/^24 mnd\. eller 30\s000 km$/);
+  assert.equal(catalogHighlightFor(data.cars[2],'service',{}).value,'Etter vedlikeholdsplan');
+});
+
+test('service shortcuts are removable and contextual highlights respect the chosen display',()=>{
+  const input = {value:''};
+  const form = {elements:{serviceMonths:input}};
+  const button = {dataset:{serviceField:'serviceMonths',serviceValue:'24'}};
+  toggleServicePreset(form,button);
+  assert.equal(input.value,'24');
+  assert.match(serviceFilterFields({serviceMonths:input.value}),/data-service-value="24" aria-pressed="true"/);
+  assert.equal(resultHighlight({serviceMonths:input.value}),'service');
+  assert.equal(resultHighlight({sort:'serviceKm'}),'service');
+  assert.equal(resultHighlight({serviceMonths:input.value,highlight:'winter'}),'winter');
+  toggleServicePreset(form,button);
+  assert.equal(input.value,'');
+  assert.equal(resultHighlight({serviceMonths:input.value}),'');
+  const indicator = {serviceMonths:24,servicePlan:'Etter serviceindikator'};
+  assert.match(serviceComparisonLabel(indicator),/24 mnd\. · Etter serviceindikator/);
+  assert.doesNotMatch(servicePanel(indicator,'',''),/<dt>Kjørelengde<\/dt>/);
+  assert.match(servicePanel({serviceMonths:24,serviceKm:30000},'',''),/Service ved grensen du når først/);
+});
+
 test('the website and mobile apps share the same palette and launch colors', async () => {
-  const paths=['public/palette.css','public/style.css','mobile/web/app.css','mobile/web/index.html','public/manifest.webmanifest',
+  const paths=['public/palette.css','public/style.css','mobile/web/app.css','mobile/web/index.html',
     'mobile/android/app/src/main/res/values/resources.xml','mobile/android/app/src/main/res/values-night/colors.xml',
     'mobile/ios/App/Assets.xcassets/Paper.colorset/Contents.json'];
-  const [palette,site,app,appPage,manifest,android,androidDark,ios]=await Promise.all(paths.map(path=>readFile(new URL('../'+path,import.meta.url),'utf8')));
+  const [palette,site,app,appPage,android,androidDark,ios]=await Promise.all(paths.map(path=>readFile(new URL('../'+path,import.meta.url),'utf8')));
   const lightPalette=palette.match(/^:root\s*\{[^}]+\}/)?.[0];
   assert.ok(lightPalette);
   const colors=Object.fromEntries([...lightPalette.matchAll(/(--[\w-]+):([^;]+);/g)].map(([,name,value])=>[name,value]));
@@ -32,7 +108,6 @@ test('the website and mobile apps share the same palette and launch colors', asy
   for (const name of Object.keys(colors)) {
     assert.ok(!site.includes(name+':') && !app.includes(name+':'),name);
   }
-  assert.equal(JSON.parse(manifest).background_color,colors['--surface']);
   assert.ok(android.toLowerCase().includes('<color name="paper">'+colors['--surface']+'</color>'));
   assert.ok(android.toLowerCase().includes('<color name="icon_background">'+colors['--brand']+'</color>'));
   assert.ok(android.toLowerCase().includes('<color name="navigation_background">'+colors['--dark']+'</color>'));

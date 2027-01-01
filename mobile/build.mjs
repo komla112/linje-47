@@ -2,7 +2,7 @@ import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { publicCatalog, publicPath, readCatalog, root } from '../build.mjs';
-import { approvedStaticMedia, publicMediaCatalog } from '../src/media.mjs';
+import { approvedStaticMedia, galleryPaths, publicMediaCatalog } from '../src/media.mjs';
 import { localBundle } from '../src/local-bundle.mjs';
 import { validate } from '../src/validate.mjs';
 import { mobileCatalog } from '../src/mobile-catalog.mjs';
@@ -24,12 +24,12 @@ if (configuredOrigin) {
 }
 
 const catalog = mobileCatalog(publicCatalog(publicMediaCatalog(raw, approvedStaticMedia)));
-const photos = [...new Set(catalog.cars.map(car => car.image).filter(Boolean))];
+const photos = [...new Set([...catalog.cars.map(car=>car.image),...galleryPaths(catalog.cars)].filter(Boolean))];
 const options = { origin, photos };
 const js = (data) => JSON.stringify(data).replaceAll('<', '\\u003c');
 const scriptPaths = [
-  ...['core', 'purchase', 'winter', 'specs', 'catalog-version', 'journey-backup'].map(name => [name, join(publicPath, name + '.js')]),
-  ...['logic', 'ownership', 'app'].map(name => [name, join(source, name + '.js')])
+  ...['winter-data', 'core', 'purchase', 'winter', 'specs', 'catalog-version', 'journey-backup'].map(name => [name, join(publicPath, name + '.js')]),
+  ...['logic', 'ownership', 'journey-tools', 'app'].map(name => [name, join(source, name + '.js')])
 ];
 const bundle = (await Promise.all(scriptPaths.map(async ([name, file]) =>
   localBundle(name, await readFile(file, 'utf8'), path => basename(path, '.js'))
@@ -46,6 +46,6 @@ await Promise.all([
   writeFile(join(output, 'app.css'), palette + '\n' + style),
   writeFile(join(output, 'app.js'), '(()=>{\nconst modules=Object.create(null);\nconst build=' + js(options) +
     ';\nconst bundledCatalog=JSON.parse(' + js(js(catalog)) + ');\n' + bundle + '})();\n'),
-  ...['/media/fjord.webp', ...photos].map(path => copyFile(publicPath + path, output + path))
+  ...['/brand.svg', '/logo.svg', '/media/fjord.webp', ...photos].map(path => copyFile(publicPath + path, output + path))
 ]);
 console.log('Mobilkatalog: ' + catalog.cars.length + ' varianter, ' + photos.length + ' godkjente bilbilder.');

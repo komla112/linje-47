@@ -97,7 +97,7 @@ public final class GuideReminders extends BroadcastReceiver {
             Notification notification = new Notification.Builder(context, CHANNEL)
                     .setSmallIcon(R.drawable.guide_mark)
                     .setContentTitle(entry.getString("title"))
-                    .setContentText("Åpne Bilkjøpsguide")
+                    .setContentText("Åpne Bilkjøpsguiden")
                     .setContentIntent(open)
                     .setAutoCancel(true)
                     .build();

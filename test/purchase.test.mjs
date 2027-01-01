@@ -1,11 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { readCatalog } from '../build.mjs';
-import { buyerCatalogLink, buyerCriteria, buyerMatches, campaignPreview, financingQuote, ownershipCost, priceWithAdditions, purchaseLoanLink, purchaseSelection } from '../public/purchase.js';
+import { buyerAdjustments, buyerCatalogLink, buyerCriteria, buyerMatches, campaignPreview, defaultCostSettings, financingQuote, ownershipCost, ownershipLoanOptions, priceWithAdditions, purchaseLoanLink, purchaseSelection } from '../public/purchase.js';
 import { renderPage } from '../src/site.mjs';
+import { approvedStaticMedia, publicMediaCatalog } from '../src/media.mjs';
 
 const date='2026-12-14';
+test('loan comparisons use the same period and stop charging at the end of each loan',()=>{
+  const offer = {rate:0,months:12,afterRate:0,loanYears:10,minDeposit:10,setup:1200,monthlyFee:50,setupFinanced:true};
+  const settings = {...defaultCostSettings,years:5,depositCash:60000,termYears:3,rate:0,setup:500,monthlyFee:20};
+  const {standard,campaign} = ownershipLoanOptions(settings,300000,offer,300000);
+  assert.equal(standard.period.paid,standard.quote.total);
+  assert.equal(standard.period.remainingDebt,0);
+  assert.equal(campaign.period.paid,183600);
+  assert.equal(campaign.period.remainingDebt,120600);
+  assert.equal(campaign.period.settlementTotal,304200);
+  const comparison = ownershipLoanOptions({...settings,years:15},300000,offer,300000);
+  assert.equal(comparison.campaign.period.paid,comparison.campaign.quote.total);
+  assert.equal(comparison.campaign.period.remainingDebt,0);
+  const cash = ownershipLoanOptions({...settings,depositCash:300000},300000,offer,300000);
+  assert.deepEqual(cash.standard.period,{paid:300000,remainingDebt:0,settlementTotal:300000});
+});
+
 const vehicle = (id,price,range,other={})=>({
   id,brand:'Test',model:id,trim:'Standard',price,fuel:'Elbil',drive:'Forhjulstrekk',
   availability:'Oppført for salg',checked:date,verified:true,range,seats:5,boot:400,tow:1000,...other
@@ -53,8 +69,59 @@ test('buyer recommendations keep hard requirements and separate unknown values',
   assert.deepEqual(buyerCriteria({price:'',range:-1,tow:'text',priority:'not-a-priority'}),{priority:'price'});
 });
 
+test('buyer adjustments change one requirement and count distinct, confirmed models',()=>{
+  const data={offers:[],cars:[
+    vehicle('variant-1',320000,488,{model:'Samme bil',boot:480,drive:'Firehjulstrekk'}),
+    vehicle('variant-2',300000,480,{model:'Samme bil',boot:480,drive:'Firehjulstrekk'}),
+    vehicle('mer-rekkevidde',460000,520,{boot:490,drive:'Firehjulstrekk'}),
+    vehicle('stor-bil',280000,480,{boot:380,drive:'Firehjulstrekk'}),
+    vehicle('usikker',299000,498,{boot:480,drive:'Firehjulstrekk',verified:false}),
+    vehicle('feil-drivhjul',300000,510,{boot:500})
+  ]};
+  const needs={price:350000,range:500,boot:450,awd:true,priority:'price'};
+  assert.equal(buyerMatches(data,needs,date).confirmed.length,0);
+  const suggestions=buyerAdjustments(data,needs,date);
+  assert.deepEqual(suggestions.map(({key,value,count})=>[key,value,count]),[
+    ['range',488,1],['price',460000,1],['awd',null,1]
+  ]);
+  for (const {key,value,count} of suggestions) {
+    assert.equal(buyerMatches(data,{...needs,[key]:value},date).confirmed.length,count);
+  }
+  assert.deepEqual(buyerAdjustments(data,{...needs,price:100000,range:1200},date),[]);
+});
+
+test('public galleries retain documented attribution and exclude unapproved images',async()=>{
+  const data = await readCatalog();
+  const car = data.cars.find(car=>car.id==='hyundai-inster-long-range-cross');
+  const hidden = car.gallery.photos.find(photo=>photo.subject==='Baksete');
+  const allowed = new Set(approvedStaticMedia);
+  allowed.delete(hidden.image);
+  const published = publicMediaCatalog(data,allowed);
+  const visible = published.cars.find(item=>item.id===car.id);
+  assert.equal(visible.gallery.photos.length,car.gallery.photos.length-1);
+  const markup = renderPage('/biler/'+car.id+'/',published);
+  assert.ok(!markup.includes(hidden.image));
+  assert.match(markup,/Hyundai INSTER Cross[\s\S]*Kalmarle[\s\S]*CC BY-SA 4\.0/);
+});
+
 const common={years:5,annualKm:15000,electricityPrice:1.2,fuelPrice:23,depositPercent:20,termYears:8,rate:0,setup:2000,monthlyFee:50,otherAnnual:4000};
 const ev={price:300000,resalePercent:50,powerShare:100,energyUse:18,fuelUse:null,insuranceAnnual:10000,serviceAnnual:5000};
+
+test('side-by-side loans use each purchase price and its own repayment term and fees',()=>{
+  const offer={rate:1,afterRate:7,loanYears:10,months:36,minDeposit:20,setup:700,monthlyFee:undefined};
+  const settings={...common,depositCash:60000,tradeIn:20000};
+  const results=ownershipLoanOptions(settings,300000,offer,320000);
+  assert.equal(results.standard.deposit,80000);
+  assert.equal(results.standard.years,8);
+  assert.equal(results.standard.quote.total,306800);
+  assert.deepEqual(results.campaign.quote.phases.map(({months,rate})=>[months,rate]),[[36,1],[84,7]]);
+  assert.equal(results.campaign.quote.missingFees,true);
+  const ineligible=ownershipLoanOptions({...settings,depositCash:30000},300000,offer,320000);
+  assert.equal(ineligible.campaign.issue,'equity');
+  assert.equal(ineligible.campaign.minimum,64000);
+  assert.equal(ownershipLoanOptions(settings,300000,offer,null).campaign.issue,'price');
+  assert.equal(ownershipLoanOptions({...settings,depositCash:320000},300000,offer,320000).campaign.issue,'cash');
+});
 
 test('ownership excludes loan principal from ownership costs and reports remaining debt',()=>{
   const result=ownershipCost(common,ev);
@@ -83,6 +150,19 @@ test('ownership uses both energy channels for plug-in hybrids and requires known
   assert.equal(ownershipCost(common,{...caseA,energyUse:null}),null);
   assert.ok(ownershipCost(common,{...caseA,powerShare:0,energyUse:null}));
   assert.equal(ownershipCost(common,{...ev,price:null}),null);
+});
+
+test('ownership accepts cash equity, keeps trade-in separate and recalculates term and mileage',()=>{
+  const fixed = ownershipCost({...common,depositCash:100000,tradeIn:20000,termYears:4,annualKm:18000},ev);
+  assert.equal(fixed.deposit,120000);
+  assert.equal(fixed.cashAtPurchase,102000);
+  assert.equal(fixed.loanMonthly,3800);
+  assert.equal(fixed.remainingDebt,0);
+  assert.equal(fixed.energy,19440);
+  const noCash = ownershipCost({...common,depositCash:0,tradeIn:20000},ev);
+  assert.equal(noCash.deposit,20000);
+  assert.equal(noCash.cashAtPurchase,2000);
+  assert.equal(ownershipCost({...common,depositCash:-100},ev),null);
 });
 
 test('charging away changes only the electricity share of plug-in hybrid energy costs',()=>{
@@ -124,20 +204,21 @@ test('loan comparisons distinguish unknown fees, zero fees and campaign eligibil
   assert.deepEqual(financingQuote({...terms,deposit:300000},{requiresLoan:true}),{needsLoan:true});
 });
 
-test('purchase pages and PWA manifest share public routes',async()=>{
+test('purchase tools remain available after retiring website installation',async()=>{
   const data=await readCatalog();
-  const manifest=JSON.parse(await readFile(new URL('../public/manifest.webmanifest',import.meta.url),'utf8'));
-  assert.equal(manifest.display,'standalone');
-  for (const icon of manifest.icons) {
-    const img=await readFile(new URL('../public'+icon.src,import.meta.url));
-    const [width,height]=icon.sizes.split('x').map(Number);
-    assert.equal(img.readUInt32BE(16),width);
-    assert.equal(img.readUInt32BE(20),height);
-  }
   assert.match(renderPage('/bilvelger/',data),/id="buyer-form"/);
   assert.match(renderPage('/eierkostnad/',data),/id="ownership-form"/);
-  assert.match(renderPage('/app/',data),/Installer Bilkjøpsguide/);
+  assert.equal(renderPage('/app/',data),null);
   assert.match(renderPage('/sammenlign/',data),/id="compare-cost-link"/);
   assert.match(renderPage('/finansiering/',data),/Løpetid for kampanjen/);
-  assert.match(renderPage('/',data),/rel="manifest"/);
+  assert.doesNotMatch(renderPage('/',data),/rel="manifest"|href="\/app\/"|src="\/pwa\.js"/);
+});
+
+test('website ownership fields use the same defaults as the mobile calculation',async()=>{
+  const page=renderPage('/eierkostnad/',await readCatalog());
+  for (const [name,value] of Object.entries(defaultCostSettings)) {
+    const field=page.match(new RegExp('<input name="'+name+'"[^>]*>'))?.[0];
+    assert.ok(field?.includes('value="'+value+'"'),name);
+  }
+  assert.ok(page.indexOf('id="ownership-results"') < page.indexOf('id="ownership-selected"'));
 });

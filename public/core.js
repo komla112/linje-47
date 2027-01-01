@@ -1,10 +1,32 @@
+import { measuredWinterRange } from './winter-data.js';
+
 export const carsPath = '/biler/';
 export const comparisonLimit = 3;
 export const pageSize = 12;
+export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+
+export function catalogPage(value,total) {
+  const page = Number(value);
+  return Number.isSafeInteger(page) ? Math.max(1,Math.min(page,Math.ceil(total/pageSize))) : 1;
+}
+
 export const catalogHighlights = {
   price:'Pris',range:'Rekkevidde (WLTP)',winter:'Målt vinterrekkevidde',charge:'Ladetid 10–80 %',
-  boot:'Bagasjerom',tow:'Tilhengervekt',seats:'Seter'
+  boot:'Bagasjerom',tow:'Tilhengervekt',seats:'Seter',service:'Serviceintervall'
 };
+export const catalogSorts = {
+  featured:'Anbefalt',price:'Laveste pris','price-desc':'Høyeste pris',range:'Lengst rekkevidde',
+  charge:'Kortest ladetid (10–80 %)',boot:'Størst bagasjerom',tow:'Høyest tilhengervekt',
+  serviceMonths:'Lengst mellom service (tid)',serviceKm:'Lengst mellom service (km)',name:'Merke A–Å'
+};
+export const servicePlans = ['Fast intervall','Etter serviceindikator','Etter vedlikeholdsplan'];
+export const unknownServicePlan = 'Ikke bekreftet';
+export const serviceFilterKeys = ['serviceMonths','serviceKm','servicePlan'];
+export const hasServiceFilters = filters => serviceFilterKeys.some(key=>Boolean(filters[key]));
+export const resultHighlight = filters => filters.highlight ||
+  (hasServiceFilters(filters) || ['serviceMonths','serviceKm'].includes(filters.sort) ? 'service' : '');
+export const servicePlanFor = car => car.servicePlan ||
+  (car.serviceMonths > 0 || car.serviceKm > 0 ? 'Fast intervall' : unknownServicePlan);
 const kroner = new Intl.NumberFormat('nb-NO', { maximumFractionDigits: 0 });
 const numbers = new Intl.NumberFormat('nb-NO', { maximumFractionDigits: 2 });
 const dates = new Intl.DateTimeFormat('nb-NO', { dateStyle: 'long', timeZone: 'UTC' });
@@ -13,6 +35,20 @@ export const nok = value => value == null ? '–' : kroner.format(value) + ' kr'
 export const decimal = value => value == null ? '–' : numbers.format(value);
 export const pct = value => value == null ? '–' : decimal(value) + ' %';
 export const measure = (value, unit) => value == null ? '–' : decimal(value) + ' ' + unit;
+export function serviceIntervalLabel(car) {
+  const intervals = [];
+  if (car.serviceMonths > 0) intervals.push(measure(car.serviceMonths,'mnd.'));
+  if (car.serviceKm > 0) intervals.push(measure(car.serviceKm,'km'));
+  return intervals.join(' eller ') || servicePlanFor(car);
+}
+
+export function serviceFilterLabel(key,value) {
+  if (!value) return '';
+  if (key==='serviceMonths') return 'Service fra ' + measure(Number(value),'mnd.');
+  if (key==='serviceKm') return 'Service fra ' + measure(Number(value),'km');
+  if (key==='servicePlan') return 'Service · ' + value;
+  return '';
+}
 export const dateLabel = value => dates.format(new Date(value + 'T12:00:00Z'));
 export const today = () => osloDay.format(new Date());
 export const carTitle = car => car.model.toLowerCase().startsWith(car.brand.toLowerCase()) || car.model === 'S5 EV' ? car.model.replace(/^S5 EV$/, 'MGS5 EV') : car.brand + ' ' + car.model;
@@ -62,6 +98,13 @@ export const priceStatus = price => price.value==null ? 'Ny pris avventes' : pri
 export const priceProvenance = price => priceStatus(price) +
   (/^\d{4}-\d{2}-\d{2}$/.test(price.checked) && Number.isFinite(Date.parse(price.checked)) ? ' · ' + dateLabel(price.checked) : '');
 
+export function comparisonPriceNote(cars, prices) {
+  if (cars.length < 2) return '';
+  const missing = cars.filter(car=>!prices.get(car.id)?.verified || !Number.isFinite(prices.get(car.id).value));
+  return missing.length ? 'Prisforskjellen vises når alle prisene er bekreftet. Sjekk pris for '+
+    new Intl.ListFormat('nb-NO').format(missing.map(car=>carTitle(car)+' '+car.trim))+'.' : '';
+}
+
 export function comparisonFacts(cars, prices) {
   if (cars.length < 2) return [];
   const allElectric = cars.every(car=>car.fuel==='Elbil');
@@ -76,9 +119,9 @@ export function comparisonFacts(cars, prices) {
   return metrics.flatMap(([label,read,format,direction,phrase])=>{
     const values = cars.map(car=>({car,value:read(car)}));
     if (values.some(({value})=>!Number.isFinite(value))) return [];
-    const [first,second] = values.sort((a,b)=>direction*(a.value-b.value));
+    const [first,second] = [...values].sort((a,b)=>direction*(a.value-b.value));
     if (first.value===second.value) return [];
-    return [{label,car:first.car,difference:format(Math.abs(first.value-second.value))+' '+phrase+
+    return [{label,car:first.car,values:values.map(item=>({...item,formatted:format(item.value)})),difference:format(Math.abs(first.value-second.value))+' '+phrase+
       (cars.length===3 ? ' enn neste' : '')}];
   });
 }
@@ -97,10 +140,17 @@ export function catalogReview(data,date=today()) {
 // Merketilhørighet i den norske oversikten, uavhengig av fabrikkland.
 export const chineseBrands = new Set(['Aito','AVATR','BYD','Changan','Denza','Dongfeng','Exlantix','Firefly','GAC','Hongqi','JAC','JAECOO','Leapmotor','Li Auto','Maxus','MG','MHERO','NIO','OMODA','Seres','Voyah','XPENG','Zeekr']);
 
+export const priceRangeError = 'Minstepris kan ikke være høyere enn makspris.';
+export const invalidPriceRange = ({priceMin,price}) => Number(priceMin)>0 && Number(price)>0 && Number(priceMin)>Number(price);
+
 export function catalogFilters(values) {
   return Object.fromEntries(Object.entries(values).filter(([key,value])=>{
     if (key==='highlight') return Object.hasOwn(catalogHighlights,value);
-    if (['price','range','tow','boot','seats'].includes(key)) return /^\d{1,8}$/.test(value) && Number(value)>0;
+    if (key==='servicePlan') return [...servicePlans,unknownServicePlan].includes(value);
+    if (key==='serviceMonths' || key==='serviceKm') {
+      return /^\d{1,7}$/.test(value) && Number(value)>0 && Number(value)<=(key==='serviceMonths' ? 120 : 1000000);
+    }
+    if (['price','priceMin','range','winterRange','tow','boot','seats'].includes(key)) return /^\d{1,8}$/.test(value) && Number(value)>0;
     return ['q','brand','china','body','fuel','drive','availability','offer','rate','saved','verified','estimate','sort','show'].includes(key) && typeof value==='string' && value.length<=160 && value!=='';
   }));
 }
@@ -126,11 +176,16 @@ export function findCars(data, filters, fav = [], date = today()) {
   const query = normalize(filters.q || '').trim().split(/[\s/]+/).map(searchKey).filter(Boolean).map(term=>term==='vw' ? 'volkswagen' : term);
   const joinedQuery = query.join('');
   const priced = searchRecords(data,date);
+  const min = filters.priceMin ? Number(filters.priceMin) : 0;
   const max = filters.price ? Number(filters.price) : Infinity;
+  const priceBound = min > 0 || max !== Infinity;
   const minRange = Number(filters.range || 0);
+  const minWinterRange = Number(filters.winterRange || 0);
   const minTow = Number(filters.tow || 0);
   const minSeats = Number(filters.seats || 0);
   const minBoot = Number(filters.boot || 0);
+  const minServiceMonths = Number(filters.serviceMonths || 0);
+  const minServiceKm = Number(filters.serviceKm || 0);
   const result = priced.filter(({car,price,verified,hasOffer,hasRate,haystack,words}) => {
     const matchesTerm = term => /^\d$/.test(term)
       ? words.has(term)
@@ -141,11 +196,15 @@ export function findCars(data, filters, fav = [], date = today()) {
       && (!filters.body || car.body === filters.body)
       && (!filters.fuel || car.fuel === filters.fuel)
       && (!filters.drive || car.drive === filters.drive)
-      && (max === Infinity || price != null && price <= max && (verified || filters.estimate === '1'))
+      && (!priceBound || price != null && price >= min && price <= max && (verified || filters.estimate === '1'))
       && (!minRange || car.range != null && car.range >= minRange)
+      && (!minWinterRange || measuredWinterRange(car.id) >= minWinterRange)
       && (!minSeats || car.seats >= minSeats)
       && (!minTow || car.tow >= minTow)
       && (!minBoot || car.boot >= minBoot)
+      && (!minServiceMonths || Number.isFinite(car.serviceMonths) && car.serviceMonths >= minServiceMonths)
+      && (!minServiceKm || Number.isFinite(car.serviceKm) && car.serviceKm >= minServiceKm)
+      && (!filters.servicePlan || servicePlanFor(car)===filters.servicePlan)
       && (!filters.offer || hasOffer)
       && (!filters.rate || hasRate)
       && (!filters.verified || verified)
@@ -158,11 +217,17 @@ export function findCars(data, filters, fav = [], date = today()) {
     price: ascendingPrice,
     'price-desc': (a,b) => (b.price ?? -1) - (a.price ?? -1),
     range: (a,b) => (b.car.range ?? -1) - (a.car.range ?? -1),
+    charge: (a,b) => (a.car.chargeMinutes ?? Infinity) - (b.car.chargeMinutes ?? Infinity),
+    boot: (a,b) => (b.car.boot ?? -1) - (a.car.boot ?? -1),
+    tow: (a,b) => (b.car.tow ?? -1) - (a.car.tow ?? -1),
+    serviceMonths: (a,b) => (b.car.serviceMonths ?? 0) - (a.car.serviceMonths ?? 0),
+    serviceKm: (a,b) => (b.car.serviceKm ?? 0) - (a.car.serviceKm ?? 0),
     name: (a,b) => carTitle(a.car).localeCompare(carTitle(b.car), 'nb'),
     featured: (a,b) => (a.car.featured ?? Infinity) - (b.car.featured ?? Infinity) || (Number(b.verified) - Number(a.verified)) || ascendingPrice(a,b)
   };
   const order = sort[Object.hasOwn(sort,filters.sort) ? filters.sort : 'featured'];
-  result.sort((a,b) => (max !== Infinity ? Number(b.verified)-Number(a.verified) : 0) || order(a,b) || a.car.id.localeCompare(b.car.id));
+  result.sort((a,b) => (priceBound ? Number(b.verified)-Number(a.verified) : 0)
+    || order(a,b) || a.car.id.localeCompare(b.car.id));
   return result.map(({car}) => car);
 }
 

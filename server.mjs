@@ -4,15 +4,16 @@ import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentPath, createBuild, output, publicPath, readCatalog, root, swapBuild } from './build.mjs';
+import { renderPage } from './src/site.mjs';
 import { validate } from './src/validate.mjs';
-import { today } from './public/core.js';
+import { catalogFilters, today } from './public/core.js';
 
 const configuredPort = Number(process.env.BILGUIDE_PORT || 4311);
 const host = '127.0.0.1';
 const origin = 'http://' + host + ':' + configuredPort;
 const draftPath = join(root,'.draft.json');
 const studio = join(root,'studio');
-const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.avif':'image/avif'};
+const types = {'.html':'text/html; charset=utf-8','.xml':'application/xml; charset=utf-8','.txt':'text/plain; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.ico':'image/x-icon','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.avif':'image/avif'};
 let active = false;
 let revision = randomUUID();
 
@@ -115,10 +116,18 @@ async function serve(req,res,folder,path) {
   const pathName = resolve(folder,'.'+path);
   if (pathName!==folder && !pathName.startsWith(folder+sep)) return json(res,404,{message:'Fant ikke siden.'});
   let file = pathName;
-  let status = 200;
+  let status = folder===output && path==='/404.html' ? 404 : 200;
   try {
-    if ((await stat(file)).isDirectory()) file=join(file,'index.html');
+    const directory = (await stat(file)).isDirectory();
+    if (directory) file=join(file,'index.html');
     if (!(await stat(file)).isFile()) throw Object.assign(new Error('Not a file'),{code:'ENOENT'});
+    if (folder===output && (directory && !path.endsWith('/') || path.endsWith('/index.html'))) {
+      const target = new URL(origin);
+      target.pathname = path.endsWith('/index.html') ? path.slice(0,-10) : path+'/';
+      target.search = new URL(req.url,origin).search;
+      res.writeHead(308,{Location:target.href});
+      return res.end();
+    }
   } catch (error) {
     if (error.code!=='ENOENT' && error.code!=='ENOTDIR') throw error;
     file=join(output,'404.html');
@@ -126,6 +135,7 @@ async function serve(req,res,folder,path) {
   }
   const buffer = await readFile(file);
   const cacheControl = folder===output && status===200 ? 'no-cache' : 'no-store';
+  if (folder!==output || status===404) res.setHeader('X-Robots-Tag','noindex');
   res.writeHead(status,{'Content-Type':types[extname(file)] || 'application/octet-stream','Cache-Control':cacheControl});
   res.end(req.method==='HEAD' ? undefined : buffer);
 }
@@ -142,6 +152,14 @@ export async function handleRequest(req,res) {
     if (path==='/studio') {res.writeHead(302,{Location:'/studio/'});return res.end();}
     if (/^\/studio\/media\/[a-z0-9-]+\.(?:webp|png|jpe?g|avif)$/.test(path)) return await serve(req,res,publicPath,path.slice(7));
     if (path.startsWith('/studio/')) return await serve(req,res,studio,path.slice(7));
+    const catalogQuery = path==='/biler/' && (url.searchParams.has('page') || Object.keys(catalogFilters(Object.fromEntries(url.searchParams))).length);
+    const ownershipQuery = path==='/eierkostnad/' && url.searchParams.has('biler');
+    if (catalogQuery || ownershipQuery) {
+      const published = JSON.parse(await readFile(join(output,'api/v1/catalog.json'),'utf8'));
+      const body = req.method==='HEAD' ? undefined : renderPage(path,published,{query:url.searchParams});
+      res.writeHead(200,{'Content-Type':types['.html'],'Cache-Control':'no-cache'});
+      return res.end(body);
+    }
     return await serve(req,res,output,path);
   } catch (error) {
     if (!error.status) console.error(error);

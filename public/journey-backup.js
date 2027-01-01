@@ -67,7 +67,7 @@ export function savedPriceWatches(values) {
   }));
 }
 
-function searches(values) {
+export function savedSearches(values) {
   const entries = new Map();
   for (const item of Array.isArray(values) ? values : []) {
     if (typeof item?.query !== 'string' || item.query.length > 1500 ||
@@ -91,7 +91,7 @@ function notes(values) {
 export function createBackup(state, includeNotes) {
   return {
     format:'bilkjopsguide-backup',version:1,favorites:savedIds(state.favorites),compare:savedIds(state.compare),
-    searches:searches(state.searches),
+    searches:savedSearches(state.searches),
     ...(state.priceWatches ? {priceWatches:savedPriceWatches(state.priceWatches)} : {}),
     ...(includeNotes ? {notes:notes(state.notes),...(state.quotes ? {quotes:savedQuotes(state.quotes)} : {})} : {})
   };
@@ -101,7 +101,7 @@ export function parseBackup(text) {
   if (typeof text !== 'string' || new TextEncoder().encode(text).length > backupLimit) throw new Error('Filen er større enn 1 MB.');
   const data = JSON.parse(text.replace(/^\uFEFF/,''));
   if (data?.format !== 'bilkjopsguide-backup' || data.version !== 1 ||
-    !['favorites','compare','searches'].every(key=>Array.isArray(data[key]))) throw new Error('Filen er ikke en Bilkjøpsguide-sikkerhetskopi.');
+    !['favorites','compare','searches'].every(key=>Array.isArray(data[key]))) throw new Error('Filen er ikke en sikkerhetskopi fra Bilkjøpsguiden.');
   return createBackup(data,Object.hasOwn(data,'notes'));
 }
 
@@ -139,7 +139,7 @@ export function mergeBackup(current, incoming) {
   }
   return {favorites,compare:compare.slice(0,comparisonLimit),notes:mergedNotes,
     quotes,priceWatches,
-    searches:searches([...(current.searches ?? []),...incoming.searches]),conflicts,overflow:compare.length > comparisonLimit};
+    searches:savedSearches([...(current.searches ?? []),...incoming.searches]),conflicts,overflow:compare.length > comparisonLimit};
 }
 
 export function downloadBackup(text) {

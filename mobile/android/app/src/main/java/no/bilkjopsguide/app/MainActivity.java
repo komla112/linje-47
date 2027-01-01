@@ -5,13 +5,17 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.CalendarContract;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -48,11 +52,13 @@ public final class MainActivity extends Activity {
     private static final int EXPORT_BACKUP = 102;
     private static final int BACKUP_LIMIT = 1_000_000;
     private static final int REMINDER_PERMISSION = 103;
+    private static boolean checkedPendingExport;
     private FrameLayout frame;
     private WebView web;
     private boolean ready;
     private String pendingRoute;
     private boolean pickingBackup;
+    private boolean handlingBackup;
     private String pendingImport;
     private String pendingReminder;
 
@@ -62,6 +68,11 @@ public final class MainActivity extends Activity {
         if (state != null) {
             pickingBackup = state.getBoolean("pickingBackup");
             pendingReminder = state.getString("pendingReminder");
+        }
+        if (!checkedPendingExport) {
+            checkedPendingExport = true;
+            // Keep the staged file when Android is restoring the picker request.
+            if (!pickingBackup) pendingExport().delete();
         }
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -82,6 +93,12 @@ public final class MainActivity extends Activity {
         state.putBoolean("pickingBackup", pickingBackup);
         state.putString("pendingReminder", pendingReminder);
         super.onSaveInstanceState(state);
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        if (ready) updateTextSize();
     }
 
     private void applyInsets(FrameLayout windowContent) {
@@ -124,6 +141,8 @@ public final class MainActivity extends Activity {
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         web.getSettings().setSupportMultipleWindows(false);
+        // The page uses the system body scale for both its text and its layout breakpoint.
+        web.getSettings().setTextZoom(100);
         web.addJavascriptInterface(new Bridge(), "BilGuideNative");
         web.setWebViewClient(new GuideClient());
         frame.addView(web, new FrameLayout.LayoutParams(-1, -1));
@@ -142,6 +161,11 @@ public final class MainActivity extends Activity {
         if ("no.bilkjopsguide.app.FIND".equals(action)) pendingRoute = "search";
         if ("no.bilkjopsguide.app.SAVED".equals(action)) pendingRoute = "saved";
         if ("no.bilkjopsguide.app.REMINDER".equals(action)) pendingRoute = intent.getStringExtra("reminderRoute");
+        if (Intent.ACTION_SEND.equals(action) && "text/plain".equals(intent.getType())) {
+            CharSequence shared = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            if (shared != null && shared.length() <= 4096) pendingRoute = "share:" + shared;
+            intent.removeExtra(Intent.EXTRA_TEXT);
+        }
         if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null &&
                 "https".equals(intent.getData().getScheme()) && "bilkjopsguiden.no".equals(intent.getData().getHost())) {
             pendingRoute = intent.getDataString();
@@ -172,6 +196,13 @@ public final class MainActivity extends Activity {
 
     private void call(String function, String value) {
         if (web != null) web.evaluateJavascript("window." + function + "(" + JSONObject.quote(value) + ")", null);
+    }
+
+    private void updateTextSize() {
+        var metrics = getResources().getDisplayMetrics();
+        float bodySize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16, metrics);
+        int percent = Math.round(bodySize * 100 / (16 * metrics.density));
+        call("bilGuideTextSize", Integer.toString(percent));
     }
 
     private final class Bridge {
@@ -205,6 +236,7 @@ public final class MainActivity extends Activity {
         if (isFinishing() || web == null) return;
         switch (type) {
             case "ready":
+                updateTextSize();
                 call("bilGuideStart", getPreferences(MODE_PRIVATE).getString(JOURNEY, ""));
                 ready = true;
                 routeWhenReady();
@@ -222,6 +254,13 @@ public final class MainActivity extends Activity {
                     open(Intent.createChooser(share, "Del med"), "Deling er ikke tilgjengelig på enheten.");
                 }
                 break;
+            case "copy-text":
+                if (value.length() <= 4000) getSystemService(ClipboardManager.class)
+                        .setPrimaryClip(ClipData.newPlainText("Bilkjøpsguiden", value));
+                break;
+            case "report-email":
+                reportEmail(value);
+                break;
             case "calendar":
                 if (value.length() <= 240) calendar(value);
                 break;
@@ -238,12 +277,13 @@ public final class MainActivity extends Activity {
                 break;
             case "export-backup":
                 byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
-                if (bytes.length <= BACKUP_LIMIT && !pickingBackup) {
+                if (bytes.length <= BACKUP_LIMIT && !pickingBackup && !handlingBackup) {
                     try {
                         Files.write(pendingExport().toPath(), bytes);
                         pickBackup(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                                 .putExtra(Intent.EXTRA_TITLE, "Bilkjopsguide-sikkerhetskopi.json"), EXPORT_BACKUP);
                     } catch (IOException exception) {
+                        pendingExport().delete();
                         call("bilGuideMessage", "Kunne ikke klargjøre sikkerhetskopien.");
                     }
                 }
@@ -256,6 +296,20 @@ public final class MainActivity extends Activity {
                 break;
             default:
                 break;
+        }
+    }
+
+    private void reportEmail(String raw) {
+        if (raw.length() > 6000) return;
+        try {
+            JSONObject draft = new JSONObject(raw);
+            String subject = draft.getString("subject");
+            String body = draft.getString("body");
+            if (subject.length() > 250 || body.length() > 2600) return;
+            Uri address = Uri.parse("mailto:hei@enkelflyt.no?subject=" + Uri.encode(subject) + "&body=" + Uri.encode(body));
+            open(new Intent(Intent.ACTION_SENDTO, address), "Ingen e-postapp er tilgjengelig.");
+        } catch (JSONException ignored) {
+            // Only drafts built by the local guide use this action.
         }
     }
 
@@ -318,7 +372,7 @@ public final class MainActivity extends Activity {
     }
 
     private void pickBackup(Intent intent, int request) {
-        if (pickingBackup) return;
+        if (pickingBackup || handlingBackup) return;
         intent.setType("application/json").addCategory(Intent.CATEGORY_OPENABLE);
         try {
             startActivityForResult(intent, request);
@@ -343,7 +397,24 @@ public final class MainActivity extends Activity {
             if (request == EXPORT_BACKUP) pendingExport().delete();
             return;
         }
-        pickingBackup = true;
+        byte[] exportBytes = null;
+        if (request == EXPORT_BACKUP) {
+            File staged = pendingExport();
+            // A later export can reuse this path while the document provider is still writing.
+            try {
+                exportBytes = Files.readAllBytes(staged.toPath());
+            } catch (IOException exception) {
+                call("bilGuideMessage", "Kunne ikke åpne sikkerhetskopien. Prøv å lagre den på nytt.");
+                return;
+            } finally {
+                staged.delete();
+            }
+        }
+        handleBackupFile(request, uri, exportBytes);
+    }
+
+    private void handleBackupFile(int request, Uri uri, byte[] exportBytes) {
+        handlingBackup = true;
         new Thread(() -> {
             try {
                 if (request == IMPORT_BACKUP) {
@@ -353,18 +424,19 @@ public final class MainActivity extends Activity {
                         else pendingImport = text;
                     });
                 } else {
-                    byte[] bytes = Files.readAllBytes(pendingExport().toPath());
                     try (var output = getContentResolver().openOutputStream(uri, "wt")) {
                         if (output == null) throw new IOException("Could not open backup destination");
-                        output.write(bytes);
+                        output.write(exportBytes);
                     }
                     runOnUiThread(() -> call("bilGuideMessage", "Sikkerhetskopien er lagret"));
                 }
             } catch (IOException | SecurityException exception) {
-                runOnUiThread(() -> call("bilGuideMessage", "Kunne ikke behandle filen. Velg en JSON-sikkerhetskopi på inntil 1 MB."));
+                String message = request == EXPORT_BACKUP
+                        ? "Kunne ikke lagre sikkerhetskopien. Prøv en annen mappe."
+                        : "Kunne ikke åpne filen. Velg en JSON-sikkerhetskopi på inntil 1 MB.";
+                runOnUiThread(() -> call("bilGuideMessage", message));
             } finally {
-                if (request == EXPORT_BACKUP) pendingExport().delete();
-                runOnUiThread(() -> pickingBackup = false);
+                runOnUiThread(() -> handlingBackup = false);
             }
         }, "backup-file").start();
     }
@@ -399,6 +471,7 @@ public final class MainActivity extends Activity {
             if (path.equals("/index.html")) type = "text/html";
             else if (path.equals("/app.css")) type = "text/css";
             else if (path.equals("/app.js")) type = "text/javascript";
+            else if (path.equals("/brand.svg") || path.equals("/logo.svg")) type = "image/svg+xml";
             else if (path.matches("/media/[A-Za-z0-9_.-]+\\.webp")) type = "image/webp";
             else return notFound();
             try {

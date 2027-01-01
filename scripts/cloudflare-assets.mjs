@@ -1,8 +1,7 @@
 import { cp, readFile, rm, stat } from 'node:fs/promises';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stampPwa } from '../src/pwa.mjs';
-import { approvedStaticMedia, publicMediaCatalog } from '../src/media.mjs';
+import { approvedStaticMedia } from '../src/media.mjs';
 import { validate } from '../src/validate.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -22,6 +21,5 @@ await cp(assets,target,{
   recursive:true,
   filter: path => !path.startsWith(media+sep) || approvedStaticMedia.has('/media/'+path.slice(media.length+1))
 });
-await stampPwa(target,publicMediaCatalog(seed,approvedStaticMedia));
 await cp(join(root,'studio'),join(target,'_studio'),{recursive:true});
 console.log('Statiske filer for Cloudflare er klare.');

@@ -1,8 +1,8 @@
-# Bilkjøpsguide 1.0
+# Bilkjøpsguiden 1.0
 
 ## App Store
 
-**Navn** · Bilkjøpsguide
+**Navn** · Bilkjøpsguiden
 
 **Undertittel** · Finn og sammenlign nybiler
 
@@ -24,7 +24,7 @@ Appen krever ingen innlogging. Søk etter Volvo EX30 fra forsiden, åpne en bil 
 
 ## Google Play
 
-**Navn** · Bilkjøpsguide
+**Navn** · Bilkjøpsguiden
 
 **Kort beskrivelse** · Finn, sammenlign og lagre nye biler. Planlegg prøvekjøring og regn på bilhold.
 

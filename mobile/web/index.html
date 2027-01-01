@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src __CONNECT_SRC__; base-uri 'none'; form-action 'none'">
-  <title>Bilkjøpsguide</title>
+  <title>Bilkjøpsguiden</title>
+  <link rel="icon" href="brand.svg" type="image/svg+xml">
   <link rel="stylesheet" href="app.css">
   <script src="app.js" defer></script>
 </head>
@@ -13,7 +14,7 @@
   <header class="top" id="top"></header>
   <main id="screen" tabindex="-1"><p>Laster bilguiden …</p></main>
   <nav class="nav" id="nav" aria-label="Hovedmeny"></nav>
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast"><span id="toast-message" role="status"></span><button id="toast-undo" type="button" data-do="undo" hidden>Angre</button></div>
   <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
 </body>
 </html>

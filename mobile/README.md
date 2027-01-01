@@ -1,4 +1,4 @@
-# Bilkjøpsguide for iOS og Android
+# Bilkjøpsguiden for iOS og Android
 
 Appen bruker samme katalog, dato- og prisregler, bilvelger og eierkostnadsmodell som nettstedet. Grensesnittet er tilpasset mobil og lastes lokalt fra app-pakken i WKWebView på iOS og Android WebView på Android. Katalog, bilder, søk, sammenligning, favoritter, automatisk lagrede prøvekjøringsnotater og eierkostnad fungerer uten nett fra første åpning.
 
@@ -7,7 +7,7 @@ Appen bruker samme katalog, dato- og prisregler, bilvelger og eierkostnadsmodell
 - **iPhone og iPad.** App Intents gjør **Finn bil** og **Se lagrede biler** tilgjengelig i Snarveier. Systemets delingsark brukes for biler og sammenligninger. Kalender åpnes som et redigerbart forslag med bilens navn.
 - **Android.** Hold inne appikonet for å se **Finn bil** og **Lagrede biler**. Android åpner delingsmenyen og en tilgjengelig kalenderapp. Appen har ingen kalenderrettighet.
 - **Katalog og deling.** Appen ser etter [en kompakt katalog](https://bilkjopsguiden.no/api/v1/mobile.json) og støtter også [det ordinære API-et](https://bilkjopsguiden.no/api/v1/catalog.json). Begge bruker samme publiseringstid og variant-ID-er. Appen beholder den nyeste katalogen den har mottatt. Bruk **Om guiden → Se etter katalogoppdatering** for å sjekke manuelt. Deling tar med en eksakt nettlenke når varianten finnes i den offentlige katalogen.
-- **Sikkerhetskopi.** Under **Lagret → Sikkerhetskopi** kan du eksportere eller importere en JSON-fil med favoritter, sammenligning og lagrede søk. Ta med notater, sjekklister og forhandlertilbud med et eget valg. Filen kan åpnes på web, iOS og Android. Import legger til nye opplysninger og beholder lokale notater ved konflikt.
+- **Sikkerhetskopi.** Under **Lagret → Administrer** kan du eksportere eller importere en JSON-fil med favoritter, sammenligning og lagrede søk. Ta med notater, sjekklister og forhandlertilbud med et eget valg. I en tom liste kan du importere direkte. Import legger til nye opplysninger og beholder lokale notater ved konflikt.
 
 Appen sender ingen søk, valg eller notater ved kataloghenting. Katalogdata og kjøpslisten lagres lokalt. Bilder fra katalogen følger godkjenningene i `content/media-approvals.json`; nye varianter kan vises med symbol til et godkjent bilde følger en senere apputgave.
 
@@ -16,6 +16,10 @@ Appen følger lys og mørk systeminnstilling. Den lyse paletten deles med [netts
 **Delingslenker.** Produksjonsbygget på iOS bruker Associated Domains for `bilkjopsguiden.no`. Android bruker verifiserte App Links. Arbeideren på domenet leverer begge filer under `/.well-known/` når `BILGUIDE_APPLE_TEAM_ID` og `BILGUIDE_PLAY_CERT_SHA256` er konfigurert for produksjon. Bruk SHA-256-fingeravtrykket for sertifikatet Google Play signerer den installerte appen med. Nettadressene viser den eksakte varianten eller sammenligningen også i nettleser. Disse koblingene må verifiseres med butikkens distribusjonsbygg etter publisering av domenefilene.
 
 **Påminnelser og kladder.** Brukeren velger selv tidspunkt for prøvekjøring eller tilbudsfrist. Appen spør om varseltilgang første gang. Kladd til eierkostnad beholdes lokalt etter omstart. Sikkerhetskopien tar med verifiserte prisobservasjoner for lagrede biler. Velg å ta med notater for å inkludere forhandlertilbud. Tidligere kopier kan fortsatt importeres. Påminnelser og kalkulatorkladder tilhører enheten.
+
+**Biljakter og arkiv.** Under **Lagret → Administrer** kan brukeren ta vare på aktive biler, sammenligning, tilbud, notater, søk og beregninger og starte en tom biljakt. Når en tidligere biljakt åpnes, arkiveres eventuelt pågående arbeid først. Påminnelser avsluttes ved arkivering. Arkivet kan tas med i appens sikkerhetskopi ved å velge **Ta med notater, tilbud og arkiv**.
+
+**Deling fra andre apper.** Fra Androids delingsmeny åpner Bilkjøpsguiden modellforslag fra lenken. På iOS velger brukeren Bilkjøpsguiden, lagrer lenken og åpner appen for å se forslaget. Appen sammenholder lenken med katalogen lokalt. Ved signering registreres utvidelsens bundle-ID `no.bilkjopsguide.app.car-share` og App Group `group.no.bilkjopsguide.app` aktiveres i profilene for begge målene. Den signerte utvidelsen testes fra Safaris delingsmeny før distribusjon.
 
 ## Bygg lokalt
 
@@ -47,7 +51,7 @@ cd mobile/android
 
 `assembleDebug` lager en installerbar test-APK. `bundleRelease` lager en butikkpakke, usignert når signeringsvariablene mangler. For opplasting må byggmiljøet ha `BILGUIDE_KEYSTORE`, `BILGUIDE_STORE_PASSWORD`, `BILGUIDE_KEY_ALIAS` og `BILGUIDE_KEY_PASSWORD` fra utgiverens opplastingsnøkkel. Hold nøkkel og passord utenfor prosjektmappen og ZIP-filen.
 
-Fra prosjektroten kan du kjøre kjøpsflyten på Bilkjøpsguides Android-emulator etter `assembleDebug`. Testen bruker testdata på emulatoren og skriver skjermbilder til `mobile/generated/qa`. Bruk seriellnummeret fra `adb devices`.
+Fra prosjektroten kan du kjøre kjøpsflyten på Bilkjøpsguidens Android-emulator etter `assembleDebug`. Testen bruker testdata på emulatoren og skriver skjermbilder til `mobile/generated/qa`. Bruk seriellnummeret fra `adb devices`.
 
 ```sh
 BILGUIDE_ANDROID_TEST_SERIAL=emulator-5554 node mobile/qa/android-flow.cjs
@@ -64,11 +68,13 @@ BILGUIDE_ANDROID_TEST_SERIAL=emulator-5554 node mobile/qa/android-flow.cjs
 
 ### Brukertest på fysisk enhet
 
+Bruk [oppgavene og resultatskjemaet](qa/brukertest-kjopsflyt.md) for å teste søk, Bilvelger, variantbilder, lånesammenligning og lagrede tilbud.
+
 Bruk egen testdata på én fysisk iPhone og én fysisk Android-telefon. Be en førstegangskjøper finne en bil innen 450 000 kr, justere et filter uten treff, sammenligne to eksakte varianter og lagre et tilbud med vinterhjul. Be deltakeren lese forventet og forsiktig månedsbeløp høyt, lukke appen og finne kladden igjen. Kjør samme oppgave med VoiceOver og TalkBack. Registrer hvor oppgaven stoppet, tid til lagret tilbud, antall ganger brukeren trengte hjelp og det skjermleseren leste ved feilen. Bestått krever at deltakeren finner igjen både riktig variant og tilbud uten veiledning, og at stil og fokus fungerer med stor tekst og mørk modus.
 
 ## Klargjør butikkene
 
-Bilkjøpsguide er opprettet som et utkast under Enkelflyt AS i [App Store Connect](https://appstoreconnect.apple.com/apps/6852797374/distribution/ios/version/inflight) og [Google Play Console](https://play.google.com/console/u/0/developers/7702734588866713613/app/4975305503923193013/app-dashboard). Bundle-ID og pakkenavn er `no.bilkjopsguide.app` på begge plattformer.
+Bilkjøpsguiden er opprettet som et utkast under Enkelflyt AS i [App Store Connect](https://appstoreconnect.apple.com/apps/6852797374/distribution/ios/version/inflight) og [Google Play Console](https://play.google.com/console/u/0/developers/7702734588866713613/app/4975305503923193013/app-dashboard). Bundle-ID og pakkenavn er `no.bilkjopsguide.app` på begge plattformer.
 
 Butikktekster, gjennomgangsnotater og status ligger i [Butikktekster](store/Butikktekster.md). Ikon, grafikk og testbygg ligger sammen med [lokale utgivelsesfiler](generated/lansering-2/). Kildegrafikken for Google Play ligger i [store](store/).
 

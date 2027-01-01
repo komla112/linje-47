@@ -1,10 +1,6 @@
 import { carOffers, marketPrice, priceEvidence, priceProvenance, today } from '../../public/core.js';
-import { ownershipCost } from '../../public/purchase.js';
-
-export const defaultCostSettings = {
-  years:5,annualKm:12000,depositPercent:20,rate:6.5,termYears:5,setup:0,monthlyFee:0,otherAnnual:0,
-  electricityPrice:2,chargeAwayPercent:20,awayElectricityPrice:5,fuelPrice:22
-};
+import { defaultOwnershipCar, ownershipCost } from '../../public/purchase.js';
+import { quoteTotal } from './logic.js';
 
 export const campaignOffers = (catalog, car) => carOffers(catalog,car.id).filter(offer=>offer.kind==='Rente');
 export const currentQuote = note => note?.price && (!note.until || note.until >= today()) ? note : null;
@@ -30,26 +26,24 @@ export function ownershipScenarios(settings, car) {
   });
 }
 
-export function ownershipInputs(catalog, car, quote, saved = {}, offerId, preferQuote = true) {
-  const promotion = campaignOffers(catalog,car).find(offer=>offer.id===(offerId ?? saved.offerId));
+export function ownershipInputs(catalog, car, quote, saved = {}, offerId = saved.offerId ?? '') {
+  const promotion = campaignOffers(catalog,car).find(offer=>offer.id===offerId);
+  const key = promotion?.id ?? '';
+  const values = saved.loanInputs?.[key] ?? (key===(saved.offerId ?? '') ? saved : {});
   const market = marketPrice(car,catalog.offers);
   const base = promotion ? promotion.financePrice ?? market.value : market.value;
-  const keepPrice = offerId === undefined && (!saved.offerId || Boolean(promotion)) && (!saved.useQuote || quote);
-  const useQuote = Boolean(!promotion && quote && (saved.useQuote || !Object.hasOwn(saved,'price')) && preferQuote);
-  const price = useQuote ? quote.price : keepPrice && Object.hasOwn(saved,'price') ? saved.price : base;
-  const electric = car.fuel === 'Elbil';
-  const plugIn = car.fuel === 'Ladbar hybrid';
+  const useQuote = Boolean(!promotion && quote && (values.useQuote || !Object.hasOwn(values,'price')));
+  const price = useQuote ? quoteTotal(quote) : Object.hasOwn(values,'price') && !values.useQuote ? values.price : base;
   return {
-    resalePercent:50,insuranceAnnual:10000,serviceAnnual:5000,powerShare:electric ? 100 : plugIn ? 50 : 0,
-    energyUse:electric ? car.energyUse : null,fuelUse:electric || plugIn ? null : car.fuelUse,
-    ...saved,price,base,promotion,useQuote,market,
-    campaignSetup:keepPrice && Object.hasOwn(saved,'campaignSetup') ? saved.campaignSetup : promotion?.setup,
-    campaignFee:keepPrice && Object.hasOwn(saved,'campaignFee') ? saved.campaignFee : promotion?.monthlyFee
+    ...defaultOwnershipCar(car),
+    ...saved,price,base,promotion,useQuote,market,quoteId:values.quoteId ?? '',
+    campaignSetup:promotion && Object.hasOwn(values,'campaignSetup') ? values.campaignSetup : promotion?.setup,
+    campaignFee:promotion && Object.hasOwn(values,'campaignFee') ? values.campaignFee : promotion?.monthlyFee
   };
 }
 
 export function ownershipPriceInfo(price, inputs, quote, useQuote) {
-  if (useQuote && quote && price === quote.price) return {confirmed:true,label:'Ditt skriftlige forhandlertilbud'};
+  if (useQuote && quote && price === quoteTotal(quote)) return {confirmed:true,label:'Ditt skriftlige forhandlertilbud'};
   if (price !== inputs.base) return {confirmed:false,label:'Din oppgitte pris'};
   if (inputs.promotion) {
     const evidence = priceEvidence(inputs.promotion);

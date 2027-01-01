@@ -2,6 +2,8 @@
 
 Illustrasjonene ble laget med innebygd ImageGen. Katalogen bruker én WebP-fil per modell i `public/media`, felles for alle utstyrsvarianter. Utseende, utstyr og endelig produksjonsdesign kan avvike. Les motivene fra venstre i hver rad.
 
+Fotografiene i `car.gallery` er knyttet til enkeltvarianter og merket med utgaven som faktisk er fotografert. De har kilde, fotograf, lisens og informasjon om konverteringen på hvert bilde. Alle registrerte kilder ligger også i `content/media-approvals.json`. Hyundai INSTER Cross-bildene er tatt i Japan, og EX30 Cross Country-bildet viser en bil med takstativ. Kia-bildene dokumenterer GT-Line-utstyret på en tysk utstillingsbil. Den norske utstyrslisten og valgt drivlinje gjelder for den norske Edition-varianten.
+
 ## Felles instruksjon
 
 Produce ONE automotive catalogue sprite atlas. Landscape 3:2, high resolution. Exactly 12 detailed, realistic studio car renderings arranged in a precise regular grid of THREE COLUMNS and FOUR ROWS. Each sprite cell is wide 2:1. One car per cell, fully visible wheel to wheel, centered at 16.67%, 50%, 83.33% across and 12.5%, 37.5%, 62.5%, 87.5% down. Each vehicle occupies about 78% of the cell width. Same eye-level front three-quarter perspective with front pointing left. Premium glossy paint, accurate brand-specific headlights, grille, wheels and body proportions, European 2025-26 versions. Subtle soft contact shadows. Solid seamless very light warm neutral studio background, no seams or dividers. NO words or labels anywhere, no captions, blank license plates. No cutoffs. Use the following subjects in this exact grid order, left to right:

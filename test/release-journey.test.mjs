@@ -4,7 +4,8 @@ import { readCatalog, publicCatalog } from '../build.mjs';
 import { createWorker } from '../cloudflare/worker.mjs';
 import { mobileCatalog } from '../src/mobile-catalog.mjs';
 import { newerCatalog } from '../public/catalog-version.js';
-import { comparisonFacts, findCars, marketPrice, priceStatus } from '../public/core.js';
+import { comparisonFacts, comparisonPriceNote, findCars, invalidPriceRange, marketPrice, priceStatus } from '../public/core.js';
+import { winterTests } from '../public/winter.js';
 import { createBackup, mergeBackup, parseBackup } from '../public/journey-backup.js';
 import { validCatalog } from '../mobile/web/logic.js';
 
@@ -45,6 +46,35 @@ test('only recent confirmed variant prices qualify for a confirmed budget match'
     ['bil-1','bil-3','bil-2']);
 });
 
+test('price intervals and technical sorting work before grouping variants into models',()=>{
+  const base = {brand:'Merke',model:'Bil',trim:'Variant',verified:true,checked:'2026-12-20',fuel:'Elbil'};
+  const data = {offers:[],cars:[
+    {...base,id:'bil-1',price:250000,boot:600,chargeMinutes:18},
+    {...base,id:'bil-2',price:350000,boot:440,chargeMinutes:null},
+    {...base,id:'bil-3',price:420000,boot:390,chargeMinutes:22},
+    {...base,id:'bil-4',model:'En annen bil',price:470000,boot:900,chargeMinutes:12}
+  ]};
+  const interval = {priceMin:'350000',price:'420000',show:'variants'};
+  const date = '2026-12-30';
+  assert.deepEqual(findCars(data,{...interval,sort:'boot'},[],date).map(car=>car.id),['bil-2','bil-3']);
+  assert.deepEqual(findCars(data,{...interval,sort:'charge'},[],date).map(car=>car.id),['bil-3','bil-2']);
+  assert.deepEqual(findCars(data,{priceMin:'420000',price:'350000'},[],date),[]);
+  assert.equal(invalidPriceRange({priceMin:'420000',price:'350000'}),true);
+  assert.equal(invalidPriceRange({priceMin:'350000',price:'350000'}),false);
+  assert.equal(invalidPriceRange({priceMin:'350000',price:''}),false);
+});
+
+test('winter range requires a measured result for the exact variant',()=>{
+  const measured = winterTests.find(test=>test.carId && test.rangeKm>=300 && !test.estimated);
+  const other = winterTests.find(test=>test.estimated && test.rangeKm>=300);
+  const cars = [
+    {id:measured.carId,brand:measured.brand,model:measured.model,trim:'Testet utgave',range:550},
+    {id:'annen-utgave',brand:measured.brand,model:measured.model,trim:'Annen utgave',range:600},
+    {id:other.carId || 'anslag',brand:other.brand,model:other.model,trim:'Testet utgave',range:600}
+  ];
+  assert.deepEqual(findCars({cars,offers:[]},{winterRange:'300'}).map(car=>car.id),[measured.carId]);
+});
+
 test('comparison highlights skip unknown and unconfirmed figures for the entire group',()=>{
   const cars = [
     {id:'one',fuel:'Elbil',range:450,boot:400,tow:1300,chargeMinutes:20},
@@ -56,6 +86,14 @@ test('comparison highlights skip unknown and unconfirmed figures for the entire 
   assert.deepEqual(facts.map(item=>item.label),['Rekkevidde (WLTP)','Bagasjerom','Oppgitt ladetid (10–80 %)']);
   assert.equal(facts[0].car.id,'one');
   assert.equal(facts[0].difference,'20 km lengre rekkevidde enn neste');
+  assert.deepEqual(facts[0].values.map(({car,value,formatted})=>[car.id,value,formatted]),[
+    ['one',450,'450 km'],['two',420,'420 km'],['three',430,'430 km']
+  ]);
+  const variants = cars.map((car,index)=>({...car,brand:'Merke',model:'Bil',trim:'Variant '+(index+1)}));
+  assert.match(comparisonPriceNote(variants,prices),/Merke Bil Variant 1/);
+  assert.doesNotMatch(comparisonPriceNote(variants,prices),/Variant [23]/);
+  prices.get('one').verified = true;
+  assert.equal(comparisonPriceNote(variants,prices),'');
 });
 
 test('portable files omit private details by default and merge variant IDs without overwriting local notes',()=>{
@@ -74,5 +112,5 @@ test('portable files omit private details by default and merge variant IDs witho
   assert.equal(merged.overflow,true);
   assert.equal(merged.searches[0].query,'q=Volvo');
   assert.throws(()=>parseBackup(' '.repeat(1_000_001)),/større/);
-  assert.throws(()=>parseBackup(JSON.stringify({...backup,version:2})),/Bilkjøpsguide/);
+  assert.throws(()=>parseBackup(JSON.stringify({...backup,version:2})),/Bilkjøpsguiden/);
 });

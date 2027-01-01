@@ -1,10 +1,11 @@
-import { carHref, carOffers, carTitle, catalogFilters, comparisonLimit, dateLabel, findCars, garageClearance, isActive, listResults, marketPrice, measure, normalize, nok, pageSize, pct, priceStatus } from './core.js';
-import { articleCard, campaignList, carCard, carDetail, carImage, comparisonDimensions, comparisonOverview, comparisonRoute, esc, external, icon, purchaseSummary, publishedArticles, resultCount, resultDescription, specValue, winterComparison } from './view.js';
-import { specs } from './specs.js';
-import { bindPurchase, bindShortlist, shortlistCard, shortlistEntries } from './purchase-app.js';
+import { carHref, carOffers, carTitle, catalogFilters, catalogPage, comparisonLimit, dateLabel, findCars, garageClearance, hasServiceFilters, invalidPriceRange, isActive, listResults, marketPrice, measure, normalize, nok, pageSize, pct, priceRangeError, priceStatus, resultHighlight, serviceFilterLabel } from './core.js';
+import { campaignList, carCard, carImage, catalogPageTitle, catalogViewStamp, comparisonDimensions, comparisonOverview, comparisonRoute, esc, external, icon, resultCount, resultDescription, specValue, winterComparison } from './view.js';
+import { serviceComparisonLabel, specs, syncServiceFilters, toggleServicePreset } from './specs.js';
+import { bindPurchase, bindShortlist, ownershipDraft, shortlistCard, shortlistEntries } from './purchase-app.js';
 import { bindFinance } from './finance-app.js';
-import { purchaseSelection } from './purchase.js';
-import { backupLimit, createBackup, downloadBackup, mergeBackup, parseBackup, savedIds } from './journey-backup.js';
+import { bindVehiclePurchase } from './vehicle-tools.js';
+import { backupLimit, createBackup, downloadBackup, mergeBackup, parseBackup, savedIds, savedNote, savedSearches } from './journey-backup.js';
+import { bindSiteMenu, readList, showSavedCounts, toast } from './site-navigation.js';
 
 const $ = (selector, parent = document) => parent.querySelector(selector);
 const all = (selector, parent = document) => [...parent.querySelectorAll(selector)];
@@ -17,7 +18,7 @@ function showCatalogHeading(savedOnly) {
   const title = savedOnly ? 'Lagrede biler' : 'Finn nybil';
   $('h1',catalogHeading).textContent = title;
   $('.crumb [aria-current]',catalogHeading).textContent = savedOnly ? title : 'Finn bil';
-  document.title = title+' · Bilkjøpsguide';
+  document.title = (savedOnly ? title : catalogPageTitle)+' | Bilkjøpsguiden';
 }
 showCatalogHeading(params.get('saved')==='1');
 
@@ -47,27 +48,7 @@ function replaceURL(url,state=history.state) {
   try { history.replaceState(state,'',url); }
   catch (error) { if (location.protocol !== 'file:') throw error; }
 }
-const siteMenu = $('#site-menu');
-if (typeof siteMenu?.showModal==='function') {
-  let opener;
-  for (const button of all('[data-open-menu]')) {
-    button.hidden = false;
-    button.addEventListener('click',()=>{
-      opener = button;
-      siteMenu.showModal();
-    });
-  }
-  $('#close-menu').addEventListener('click',()=>siteMenu.close());
-  siteMenu.addEventListener('click',event=>{
-    if (event.target===siteMenu || event.target.closest('a')) siteMenu.close();
-  });
-  siteMenu.addEventListener('close',()=>{
-    if (opener?.getClientRects().length) opener.focus({preventScroll:true});
-  });
-  matchMedia('(min-width:1001px)').addEventListener('change',event=>{
-    if (event.matches && siteMenu.open) siteMenu.close();
-  });
-}
+bindSiteMenu();
 
 function bindHomeSearch(data) {
   const input = $('#hero-q');
@@ -118,23 +99,12 @@ function bindHomeSearch(data) {
   });
   document.addEventListener('click',event=>{ if (!form.contains(event.target)) close(); });
   document.addEventListener('focusin',event=>{ if (!form.contains(event.target)) close(); });
-}
-
-function read(key) {
-  try { const data = JSON.parse(localStorage.getItem('bilguide:' + key)); return Array.isArray(data) ? data : []; }
-  catch { return []; }
+  if (document.activeElement===input) suggest();
 }
 
 function keep(key, value) {
   try { localStorage.setItem('bilguide:' + key, JSON.stringify(value)); return true; }
   catch { return false; }
-}
-
-let toastTimer;
-function toast(message) {
-  $('#toast').textContent = message;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { $('#toast').textContent = ''; }, 3600);
 }
 
 function empty(title, message, action = '') {
@@ -147,45 +117,88 @@ function bind(data) {
   const comparePage = route === '/sammenlign/';
   const onComparisonScreen = comparePage || route==='/eierkostnad/';
   const explicitComparison = comparePage && params.has('biler');
-  let favorites = savedIds(read('favorites'));
-  let compare = validIds(explicitComparison ? params.get('biler').split(',') : read('compare')).slice(0, comparisonLimit);
+  let favorites = savedIds(readList('favorites'));
+  let compare = validIds(explicitComparison ? params.get('biler').split(',') : readList('compare')).slice(0, comparisonLimit);
+  const savedGrid = $('#saved-grid');
+  const savedSearchList = $('#saved-searches');
   let filterRender = null;
   let compareRender = null;
 
+  function renderOtherNotes(notes = shortlistEntries()) {
+    const items = Object.entries(notes).flatMap(([id,entry])=>{
+      const car = byId.get(id);
+      if (car && favorites.includes(id)) return [];
+      const note = savedNote(entry);
+      if (!note.text && !note.price && !note.checks.length) return [];
+      if (!car) return '<li>'+shortlistCard({id,brand:'',model:id.replaceAll('-',' '),trim:'(ute av katalogen)'},note,true)+'</li>';
+      return '<li><a class="text-link" href="'+carHref(id)+'">'+e(carTitle(car)+' · '+car.trim)+'</a>'+shortlistCard(car,note)+'</li>';
+    });
+    $('#saved-other-notes').hidden = !items.length;
+    $('#saved-notes-list').innerHTML = '<ul>'+items.join('')+'</ul>';
+  }
+
+  function updateSavedCars() {
+    const count = savedGrid.querySelectorAll('.car-card').length;
+    $('#saved-cars-title').textContent = 'Lagrede biler ('+count+')';
+    $('#saved-find-more').hidden = !count;
+    $('#saved-missing-cars').hidden = count===favorites.length;
+    if (!count) savedGrid.innerHTML = '<div class="empty panel"><h3>Ingen lagrede biler ennå</h3><p>Trykk på hjertet ved en bil for å lagre den her.</p><a class="button dark small" href="/biler/">Finn biler</a></div>';
+  }
+
+  function renderSavedCars() {
+    const notes = shortlistEntries();
+    savedGrid.innerHTML = validIds(favorites).reverse().map(id=>{
+      const car = byId.get(id);
+      return carCard(car,data,false,'price',shortlistCard(car,notes[id]));
+    }).join('');
+    updateSavedCars();
+    renderOtherNotes(notes);
+  }
+
+  function renderSavedSearches() {
+    const entries = savedSearches(readList('searches-v1'));
+    $('#saved-search-title').textContent = 'Lagrede søk ('+entries.length+')';
+    savedSearchList.innerHTML = entries.length ? '<ul>'+entries.map(({query,label})=>
+      '<li><a class="text-link" href="/biler/?'+e(query)+'">'+e(label)+'</a><button type="button" class="icon-button light" data-remove-saved-search="'+e(query)+'" aria-label="Fjern søket '+e(label)+'">'+icon('close',16)+'</button></li>'
+    ).join('')+'</ul>' : '<p>Velg «Lagre søket» i biloversikten for å finne igjen filtrene dine her.</p>';
+  }
+
+  function renderSavedResume() {
+    const resume = $('#saved-resume');
+    const draft = validIds(savedIds(ownershipDraft().cars)).slice(0,comparisonLimit);
+    const search = savedSearches(readList('searches-v1'))[0];
+    const names = ids=>ids.map(id=>carTitle(byId.get(id))).join(' · ');
+    const item = draft.length ? ['/eierkostnad/?biler='+draft.join(','),'Fortsett eierkostnaden',names(draft)] :
+      compare.length ? ['/sammenlign/?biler='+compare.join(','),'Fortsett sammenligningen',names(compare)] :
+      search ? ['/biler/?'+search.query,'Fortsett søket',search.label] : null;
+    resume.hidden = !item;
+    if (item) {
+      const [href,title,description] = item;
+      resume.setAttribute('href',href);
+      $('strong',resume).textContent=title;
+      $('small',resume).textContent=description;
+    }
+  }
+
   function stateUI() {
-    if (route==='/biler/') {
-      const savedOnly = $('#filters')?.elements.saved.checked;
-      showCatalogHeading(savedOnly);
-      $('#saved-backup').hidden = !savedOnly;
-      for (const link of all('.mobile-dock a, .site-menu a, .header .nav a, .saved-nav')) {
-        const href=link.getAttribute('href');
-        if (href==='/biler/' || href==='/biler/?saved=1') {
-          if (href===(savedOnly?'/biler/?saved=1':'/biler/')) link.setAttribute('aria-current','page');
-          else link.removeAttribute('aria-current');
-        }
-      }
-    }
-    for (const [selector,items] of [['#dock-heart',favorites],['#dock-compare',compare]]) {
-      const badge = $(selector);
-      badge.hidden = !items.length;
-      badge.textContent = items.length;
-    }
-    const favCount = $('#fav-count');
-    favCount.hidden = !favorites.length;
-    favCount.textContent = favorites.length;
-    const count = $('#compare-count');
-    count.hidden = !compare.length;
-    count.textContent = compare.length;
+    if (route==='/biler/') showCatalogHeading($('#filters').elements.saved.checked);
+    if (savedGrid) renderSavedResume();
+    showSavedCounts(favorites.length,compare.length);
     for (const btn of all('[data-fav]')) btn.setAttribute('aria-pressed', favorites.includes(btn.dataset.fav));
     for (const btn of all('[data-compare]:not(#compare-options button)')) {
       const selected = compare.includes(btn.dataset.compare);
       btn.setAttribute('aria-pressed', selected);
       const label = $('[data-compare-label]',btn);
-      if (label) label.textContent = selected ? 'Valgt' : 'Sammenlign';
+      const car = byId.get(btn.dataset.compare);
+      if (label && car) {
+        label.textContent = selected ? 'Valgt' : 'Sammenlign';
+        const action = selected ? 'Valgt til sammenligning' : 'Sammenlign';
+        btn.setAttribute('aria-label',action+' '+carTitle(car)+' '+car.trim);
+      }
       if (btn.disabled && btn.closest('[data-winter-result]')) btn.disabled = false;
     }
     const tray = $('#compare-tray');
-    tray.hidden = onComparisonScreen || compare.length === 0;
+    tray.hidden = Boolean(onComparisonScreen || savedGrid || compare.length === 0);
     if (!tray.hidden) {
       const items = compare.map(id=>{
         const car=byId.get(id);
@@ -209,14 +222,25 @@ function bind(data) {
     stateUI();
   }
 
-  document.addEventListener('click',event=>{
-    const button = event.target.closest('button');
+  function handleCarAction(button) {
     if (!button) return;
     if (button.dataset.fav && byId.has(button.dataset.fav)) {
       const id = button.dataset.fav;
-      favorites = favorites.includes(id) ? favorites.filter(key=>key!==id) : [...favorites,id];
-      keep('favorites',favorites);
-      if ($('#filters')?.elements.saved.checked) {
+      const current = savedIds(readList('favorites'));
+      const position = current.indexOf(id);
+      const removing = position>=0;
+      const next = removing ? current.filter(key=>key!==id) : [...current,id];
+      if (!keep('favorites',next)) return toast('Nettleseren kunne ikke lagre endringen.');
+      favorites = next;
+      if (removing && savedGrid?.contains(button)) {
+        const cardPosition = all('[data-fav]',savedGrid).indexOf(button);
+        button.closest('.car-card').remove();
+        updateSavedCars();
+        renderOtherNotes();
+        stateUI();
+        const remaining = all('[data-fav]',savedGrid);
+        (remaining[Math.min(cardPosition,remaining.length-1)] || $('#saved-cars-title')).focus();
+      } else if ($('#filters')?.elements.saved.checked) {
         const position = all('#results-grid [data-fav]').indexOf(button);
         filterRender?.();
         if (position>=0) {
@@ -224,7 +248,23 @@ function bind(data) {
           (remaining[Math.min(position,remaining.length-1)] || $('#results-count')).focus();
         }
       } else stateUI();
-      toast(favorites.includes(id) ? 'Lagt til i favoritter' : 'Fjernet fra favoritter');
+      const undo = removing ? {label:'Angre',run:()=>{
+        const latest = savedIds(readList('favorites'));
+        if (!latest.includes(id)) {
+          const following = current.slice(position+1).find(key=>latest.includes(key));
+          const preceding = current.slice(0,position).reverse().find(key=>latest.includes(key));
+          const insertAt = following ? latest.indexOf(following) : preceding ? latest.indexOf(preceding)+1 : Math.min(position,latest.length);
+          latest.splice(insertAt,0,id);
+          if (!keep('favorites',latest)) return toast('Nettleseren kunne ikke gjenopprette favoritten.');
+        }
+        favorites = latest;
+        if (savedGrid) renderSavedCars();
+        if (filterRender) filterRender();
+        else stateUI();
+        ($(`button[data-fav="${id}"]`) || $('#saved-cars-title') || $('#results-count'))?.focus();
+        toast('Favoritten er gjenopprettet.');
+      }} : null;
+      toast(removing ? 'Fjernet fra favoritter' : 'Lagt til i favoritter',undo);
     }
     if (button.dataset.compare && byId.has(button.dataset.compare)) {
       const id = button.dataset.compare;
@@ -246,63 +286,34 @@ function bind(data) {
       setComparison(compare.filter(id=>id!==button.dataset.removeCompare));
       if (comparePage) $('#compare-search').focus({preventScroll:true});
     }
-  });
+  }
+  document.addEventListener('click',event=>handleCarAction(event.target.closest('button')));
 
   const homeGrid = $('#featured-cars');
   if (homeGrid) {
     bindHomeSearch(data);
-    homeGrid.innerHTML = listResults(data,{}).cars.slice(0,3).map((car,index)=>carCard(car,data,index===0)).join('');
+    const stamp = catalogViewStamp(data);
+    if (!stamp || homeGrid.dataset.catalogStamp!==stamp) {
+      homeGrid.innerHTML = listResults(data,{}).cars.slice(0,3).map((car,index)=>carCard(car,data,index===0)).join('');
+      homeGrid.dataset.catalogStamp = stamp;
+    }
   }
 
-  const vehicle = route.match(/^\/biler\/([a-z0-9-]+)\/$/)?.[1];
-  if (vehicle && byId.has(vehicle)) {
-    const car = byId.get(vehicle);
-    $('#hovedinnhold').innerHTML = carDetail(car,data);
-    const purchaseForm = $('#car-purchase');
-    const selection = purchaseSelection(car,params);
-    const price = marketPrice(car,data.offers);
-    const rates = carOffers(data,car.id).filter(offer=>offer.kind==='Rente');
-    const rate = rates.find(offer=>offer.verified) || rates[0];
-    for (const input of purchaseForm.elements) {
-      if (input.tagName!=='INPUT') continue;
-      input.disabled = false;
-      if (input.type==='checkbox') input.checked = selection.equipment.some(item=>item.id===input.value);
-    }
-    purchaseForm.elements.tillegg.value = selection.additional??'';
-    purchaseForm.elements.levering.value = selection.delivery??'';
-    purchaseForm.querySelector('details').open = selection.additional!=null || selection.delivery!=null;
-
-    function renderPurchase() {
-      const current = purchaseSelection(car,new FormData(purchaseForm));
-      $('#purchase-summary').innerHTML = purchaseSummary(car,price,rate,current);
-      const url = new URL(location.href);
-      for (const name of ['utstyr','tillegg','levering']) url.searchParams.delete(name);
-      for (const item of current.equipment) url.searchParams.append('utstyr',item.id);
-      if (current.additional!=null) url.searchParams.set('tillegg',current.additional);
-      if (current.delivery!=null) url.searchParams.set('levering',current.delivery);
-      if (url.href!==location.href) replaceURL(url);
-    }
-    purchaseForm.addEventListener('submit',event=>event.preventDefault());
-    document.addEventListener('input',event=>{
-      if (event.target.form!==purchaseForm) return;
-      const invalid = !purchaseForm.checkValidity();
-      $('#purchase-input-hint').hidden = !invalid;
-      if (!invalid) renderPurchase();
-    });
-    renderPurchase();
-  }
+  bindVehiclePurchase($('.vehicle-page'),replaceURL);
 
   const form = $('#filters');
   if (form) {
     const grid = $('#results-grid');
     const more = $('#show-more');
     const tags = $('#filter-tags');
-    const labels = {q:'Søk',brand:'Merke',china:'Kinesiske elbilmerker',price:'Makspris',range:'Min. elrekkevidde',tow:'Min. tilhengervekt',seats:'Min. seter',boot:'Min. bagasjerom',saved:'Favoritter',offer:'Kampanje',rate:'Kampanjerente',verified:'Priser sjekket hos bilmerket',estimate:'Priser som må bekreftes',highlight:'Fremhev'};
+    const labels = {q:'Søk',brand:'Merke',china:'Kinesiske elbilmerker',price:'Makspris',priceMin:'Minstepris',range:'Min. elrekkevidde',winterRange:'Min. målt vinterrekkevidde',tow:'Min. tilhengervekt',seats:'Min. seter',boot:'Min. bagasjerom',saved:'Favoritter',offer:'Kampanje',rate:'Kampanjerente',verified:'Priser sjekket hos bilmerket',estimate:'Priser som må bekreftes',highlight:'Fremhev'};
     const filterToggle = $('#mobile-filter');
     const filterDialog = $('#filter-options');
     const desktopFilters = $('#desktop-filters');
     const mobileFilters = $('#mobile-filters');
     const filterOptions = $('.filter-options',form);
+    const serviceFilter = $('#service-filter',filterOptions);
+    for (const presets of all('.service-presets',serviceFilter)) presets.hidden=false;
     const quickFilters = $('#quick-filters');
     const resetButtons = all('[data-reset-options]');
     const shortcuts = all('[data-filter-name]',quickFilters);
@@ -332,6 +343,7 @@ function bind(data) {
       if (group) group.open = true;
     },true);
     function focusResults() {
+      if (form.elements.price.validity.customError && !form.elements.price.getClientRects().length) filterToggle.click();
       if (!form.reportValidity()) return;
       if (filterDialog.open) filterDialog.close();
       count.focus({preventScroll:true});
@@ -339,58 +351,53 @@ function bind(data) {
     }
     showMatches.addEventListener('click',focusResults);
     let limit = Math.max(pageSize,history.state?.catalogLimit || 0);
+    let requestedPage = params.get('page');
+    let offset = 0;
     let matches = [];
     const saveSearch=$('#save-search');
-    const savedList=$('#saved-search-list');
+    const savedLink=$('#catalog-saved-link');
     const showVariants=$('#show-variants');
     let currentSearch = null;
     bindShortlist(grid);
     function renderCards(cars) {
       const notes=form.elements.saved.checked ? shortlistEntries() : null;
-      return cars.map(car=>carCard(car,data,false,'price',notes ? shortlistCard(car,notes[car.id]) : '',form.elements.highlight.value)).join('');
+      const filters = catalogFilters(Object.fromEntries(new FormData(form)));
+      const highlight = resultHighlight(filters);
+      return cars.map(car=>carCard(car,data,false,'price',notes ? shortlistCard(car,notes[car.id]) : '',
+        highlight,Boolean(filters.winterRange))).join('');
     }
     function filterLabel(key,val) {
+      const service = serviceFilterLabel(key,val);
+      if (service) return service;
       const field = form.elements[key];
-      const value = field.tagName==='SELECT' ? field.selectedOptions[0].textContent : key==='price' ? nok(Number(val)) : key==='range' ? val+' km' : val;
+      const value = field.tagName==='SELECT' ? field.selectedOptions[0].textContent :
+        ['price','priceMin'].includes(key) ? nok(Number(val)) : ['range','winterRange'].includes(key) ? val+' km' : val;
       return field.type==='checkbox' ? labels[key] : labels[key] ? labels[key]+' '+value : value;
     }
     function refreshSavedSearches(filters) {
-      const entries=read('searches-v1');
+      const entries=savedSearches(readList('searches-v1'));
       const searchParams = new URLSearchParams(filters);
       if (filters.sort==='featured') searchParams.delete('sort');
       searchParams.sort();
       const keys=Object.keys(filters).filter(key=>!['sort','show','saved'].includes(key));
-      currentSearch=keys.length && !filters.saved ? {query:searchParams.toString(),label:keys.map(key=>filterLabel(key,filters[key])).join(' · ')} : null;
+      currentSearch=keys.length && !filters.saved && !invalidPriceRange(filters) ? {query:searchParams.toString(),label:keys.map(key=>filterLabel(key,filters[key])).join(' · ')} : null;
       const saved=currentSearch && entries.some(item=>item.query===currentSearch.query);
       saveSearch.hidden=!currentSearch;
       saveSearch.disabled=Boolean(saved);
       saveSearch.textContent=saved?'Søk lagret':'Lagre søket';
-      savedList.hidden=entries.length===0;
-      savedList.querySelector('summary').textContent='Lagrede søk ('+entries.length+')';
-      savedList.querySelector('ul').innerHTML=entries.map((entry,index)=>{
-        const query=new URLSearchParams(catalogFilters(Object.fromEntries(new URLSearchParams(entry.query))));
-        return '<li><a class="text-link" href="/biler/?'+e(query.toString())+'">'+e(entry.label)+'</a><button type="button" class="icon-button light" data-remove-saved-search="'+index+'" aria-label="Fjern søket '+e(entry.label)+'">'+icon('close',16)+'</button></li>';
-      }).join('');
+      savedLink.hidden=!filters.saved && !entries.length;
+      savedLink.setAttribute('href',filters.saved ? '/lagret/' : '/lagret/#lagrede-sok');
+      savedLink.textContent = filters.saved ? 'Åpne Lagret' : 'Lagrede søk ('+entries.length+')';
     }
     saveSearch.addEventListener('click',()=>{
       if (!currentSearch || saveSearch.disabled || !form.reportValidity()) return;
-      const entries=read('searches-v1');
+      const entries=savedSearches(readList('searches-v1'));
       if (entries.some(entry=>entry.query===currentSearch.query)) return;
       if (entries.length>=12) return toast('Du har tolv lagrede søk. Fjern ett for å lagre et nytt.');
       if (!keep('searches-v1',[currentSearch,...entries])) return toast('Nettleseren kunne ikke lagre søket.');
       refreshSavedSearches(catalogFilters(Object.fromEntries(new FormData(form))));
-      savedList.open=true;
-      savedList.querySelector('summary').focus();
+      savedLink.focus();
       toast('Søket er lagret på denne enheten.');
-    });
-    savedList.addEventListener('click',event=>{
-      const button=event.target.closest('[data-remove-saved-search]');
-      if (!button) return;
-      const entries=read('searches-v1').filter((_,index)=>index!==Number(button.dataset.removeSavedSearch));
-      if (!keep('searches-v1',entries)) return toast('Nettleseren kunne ikke fjerne søket.');
-      refreshSavedSearches(catalogFilters(Object.fromEntries(new FormData(form))));
-      (entries.length ? savedList.querySelector('summary') : saveSearch.hidden ? form.elements.q : saveSearch).focus();
-      toast('Søket er fjernet.');
     });
     form.elements.q.defaultValue = '';
     for (const field of form.elements) {
@@ -404,24 +411,34 @@ function bind(data) {
       group.open = all('select,input',group).some(field=>field.type==='checkbox'?field.checked:field.value);
     }
     function updatePagination() {
-      const remaining = Math.max(0,matches.length-limit);
+      const last = Math.min(offset+limit,matches.length);
+      const remaining = matches.length-last;
       more.hidden = remaining===0;
-      $('#catalog-progress').textContent = 'Viser '+Math.min(limit,matches.length)+' av '+matches.length;
+      $('#catalog-progress').textContent = 'Viser '+(offset ? (offset+1)+'–'+last : last)+' av '+matches.length;
       more.querySelector('button span').textContent = 'Vis '+Math.min(pageSize,remaining)+' til';
     }
     filterRender = () => {
       const filters = catalogFilters(Object.fromEntries(new FormData(form)));
+      syncServiceFilters(form,filters);
+      const badPrice = invalidPriceRange(filters);
+      form.elements.price.setCustomValidity(badPrice ? priceRangeError : '');
+      form.elements.price.setAttribute('aria-invalid',String(badPrice));
+      $('#price-range-error').hidden = !badPrice;
+      const results = listResults(data,filters,favorites);
+      matches = results.cars;
+      const page = catalogPage(requestedPage,matches.length);
+      offset = (page-1)*pageSize;
       const url = new URL(location.href);
       for (const field of form.elements) if (field.name) url.searchParams.delete(field.name);
       for (const [key,val] of Object.entries(filters)) if (key!=='sort' || val!=='featured') url.searchParams.set(key,val);
+      url.searchParams.delete('page');
+      if (page>1) url.searchParams.set('page',page);
       replaceURL(url,{...history.state,catalogLimit:limit});
-      const results = listResults(data,filters,favorites);
-      matches = results.cars;
-      count.textContent = resultCount(results);
-      $('#results-description').textContent = resultDescription(filters);
+      count.textContent = badPrice ? 'Sjekk prisintervallet' : resultCount(results);
+      $('#results-description').textContent = badPrice ? priceRangeError : resultDescription(filters);
       showVariants.hidden = !results.byModel || results.variantCount<=results.modelCount;
       showVariants.textContent = 'Vis alle '+results.variantCount+' varianter';
-      showMatchesLabel.textContent = matches.length ? 'Vis '+resultCount(results) : 'Se søkeresultat';
+      showMatchesLabel.textContent = badPrice ? 'Sjekk prisintervallet' : matches.length ? 'Vis '+resultCount(results) : 'Se søkeresultat';
       const displayOptions=['q','sort','show','highlight'];
       const filterCount=Object.keys(filters).filter(key=>!displayOptions.includes(key)).length;
       filterToggle.querySelector('span').textContent = 'Filtre'+(filterCount ? ' ('+filterCount+')' : '');
@@ -433,8 +450,11 @@ function bind(data) {
         button.setAttribute('aria-pressed',String(active));
         if (active) activeShortcuts.add(name);
       }
-      if (matches.length) grid.innerHTML = renderCards(matches.slice(0,limit));
+      if (badPrice) grid.replaceChildren();
+      else if (matches.length) grid.innerHTML = renderCards(matches.slice(offset,offset+limit));
       else if (filters.saved && !favorites.length) grid.innerHTML = empty('Ingen lagrede biler ennå','Trykk på hjertet ved en bil for å lagre den her.', '<a class="button dark small" href="/biler/">Finn biler</a>');
+      else if (hasServiceFilters(filters)) grid.innerHTML = empty('Ingen treff med disse kravene','Prøv et kortere intervall eller en annen serviceplan.',
+        '<button type="button" class="button light small" data-edit-service>Juster servicefilteret</button>');
       else grid.innerHTML = empty('Ingen treff', 'Prøv et annet søk eller fjern et filter.', '<button type="reset" class="button light small" form="filters">Nullstill søket</button>');
       updatePagination();
       tags.innerHTML = Object.entries(filters).filter(([key])=>!displayOptions.includes(key)&&!activeShortcuts.has(key)).map(([key,val])=>{
@@ -446,6 +466,7 @@ function bind(data) {
     };
     function changed() {
       limit = pageSize;
+      requestedPage = null;
       filterRender();
     }
     showVariants.addEventListener('click',()=>{
@@ -455,9 +476,21 @@ function bind(data) {
     });
     function clearField(field) {
       if (field.type==='checkbox') field.checked = false;
-      else field.value = '';
+      else field.value = field.name==='sort' ? 'featured' : '';
     }
-    const liveFields = ['q','price','range'];
+    const liveFields = ['q','price','priceMin','range','winterRange','serviceMonths','serviceKm'];
+    serviceFilter.addEventListener('click',event=>{
+      const button = event.target.closest('[data-service-value]');
+      if (!button) return;
+      toggleServicePreset(form,button);
+      changed();
+    });
+    grid.addEventListener('click',event=>{
+      if (!event.target.closest('[data-edit-service]')) return;
+      if (!filterToggle.hidden && !filterDialog.open) filterDialog.showModal();
+      serviceFilter.open = true;
+      $('summary',serviceFilter).focus();
+    });
     form.addEventListener('input',event=>{ if (liveFields.includes(event.target.name)) changed(); });
     document.addEventListener('change',event=>{if (event.target.form === form && !liveFields.includes(event.target.name)) changed();});
     form.addEventListener('submit',event=>{event.preventDefault();changed();focusResults();});
@@ -466,7 +499,11 @@ function bind(data) {
       event.preventDefault();
       focusResults();
     });
-    form.addEventListener('reset',()=>setTimeout(changed,0));
+    form.addEventListener('reset',event=>{
+      event.preventDefault();
+      for (const field of form.elements) if (field.name) clearField(field);
+      changed();
+    });
     for (const button of resetButtons) {
       button.addEventListener('click',()=>{
         for (const field of all('input,select',filterOptions)) clearField(field);
@@ -495,7 +532,7 @@ function bind(data) {
     more.addEventListener('click',()=>{
       const previous = limit;
       limit+=pageSize;
-      grid.insertAdjacentHTML('beforeend',renderCards(matches.slice(previous,limit)));
+      grid.insertAdjacentHTML('beforeend',renderCards(matches.slice(offset+previous,offset+limit)));
       updatePagination();
       replaceURL(location.href,{...history.state,catalogLimit:limit});
       stateUI();
@@ -503,42 +540,60 @@ function bind(data) {
       grid.children[previous]?.scrollIntoView({block:'start'});
     });
     filterRender();
+    for (const fallback of all('[data-catalog-fallback]')) {
+      if (fallback.contains(document.activeElement)) count.focus({preventScroll:true});
+      fallback.hidden = true;
+    }
   }
 
-  function bindTabs(wrapper, attribute, render) {
-    const container = $(wrapper);
-    if (!container) return;
-    const buttons = all('button',container);
-    const select = kind => {
-      for (const button of buttons) button.setAttribute('aria-pressed',String(button.dataset[attribute]===kind));
-      render(kind);
-    };
-    for (const button of buttons) button.addEventListener('click',()=>select(button.dataset[attribute]));
-    select('');
+  const offerTabs = $('#offer-tabs');
+  if (offerTabs) {
+    const savedOnly = $('#offer-saved');
+    const sort = $('#offer-sort');
+    const buttons = all('button',offerTabs);
+    let kind = '';
+    function renderCampaigns() {
+      const saved = savedIds(readList('favorites'));
+      const active = data.offers.filter(offer=>isActive(offer) && (!kind || offer.kind===kind) && (!savedOnly.checked || saved.includes(offer.car)));
+      if (sort.value==='expiry') active.sort((a,b)=>a.end.localeCompare(b.end));
+      $('#offer-count').textContent = active.length + (active.length===1 ? ' aktivt tilbud for en bilvariant' : ' aktive tilbud fordelt på bilvarianter');
+      $('#offer-list').innerHTML = active.length ? campaignList(active,byId,data.offers)
+        : savedOnly.checked && !saved.length ? empty('Du har ingen lagrede biler','Lagre varianter du vurderer for å se kampanjene deres her.', '<a class="button light small" href="/biler/">Finn biler</a>')
+        : savedOnly.checked ? empty('Ingen tilbud for lagrede biler','Velg en annen tilbudstype eller vis kampanjer for alle biler.')
+        : empty('Ingen aktive tilbud','Velg en annen tilbudstype eller sjekk biloversikten.');
+    }
+    for (const button of buttons) button.addEventListener('click',()=>{
+      kind = button.dataset.offerKind;
+      for (const option of buttons) option.setAttribute('aria-pressed',String(option===button));
+      renderCampaigns();
+    });
+    savedOnly.addEventListener('change',renderCampaigns);
+    sort.addEventListener('change',renderCampaigns);
+    window.addEventListener('pageshow',event=>{ if (event.persisted) renderCampaigns(); });
+    window.addEventListener('storage',event=>{ if (savedOnly.checked && event.key==='bilguide:favorites') renderCampaigns(); });
+    $('#campaign-controls').hidden = false;
+    renderCampaigns();
   }
-
-  bindTabs('#offer-tabs','offerKind',kind=>{
-    const active = data.offers.filter(offer=>isActive(offer) && (!kind || offer.kind===kind));
-    $('#offer-count').textContent = active.length + (active.length===1 ? ' aktivt tilbud for en bilvariant' : ' aktive tilbud fordelt på bilvarianter');
-    $('#offer-list').innerHTML = active.length ? campaignList(active,byId,data.offers) : empty('Ingen aktive tilbud','Sjekk biloversikten for priser og spesifikasjoner.');
-  });
-  bindTabs('#news-tabs','newsKind',kind=>{
-    const articles = publishedArticles(data).filter(article=>!kind || article.category===kind);
-    $('#news-list').innerHTML = articles.length ? articles.map(articleCard).join('') : empty('Ingen artikler i denne kategorien','Velg en annen kategori.');
-  });
 
   if (comparePage) {
     const box = $('#compare-search');
+    const controls = $('#compare-controls');
+    const selection = $('#compare-cars');
+    const cancel = $('#compare-cancel');
+    const share = $('#compare-share');
     const table = $('#compare-table');
     const overview = $('#compare-overview');
     const options = $('#compare-options');
     const differences = $('#compare-differences');
     const tabList = $('#compare-tabs');
     const tabs = all('[role="tab"]',tabList);
+    const shortcuts = $('#compare-shortcuts');
+    const themeButtons = all('[data-compare-tab]',shortcuts);
     const winterPanel = $('#compare-winter');
     const garagePanel = $('#compare-garage');
     const garage = { length:'', width:'' };
     let activeTab = tabs[0];
+    let replacing = '';
     function activateTab(tab) {
       activeTab = tab || tabs[0];
       for (const button of tabs) {
@@ -551,6 +606,16 @@ function bind(data) {
     tabList.addEventListener('click',event=>{
       const tab=event.target.closest('[role="tab"]');
       if (tab) activateTab(tab);
+    });
+    shortcuts.addEventListener('click',event=>{
+      const button = event.target.closest('[data-compare-tab]');
+      if (!button) return;
+      const tab = document.getElementById(button.dataset.compareTab);
+      if (tab.hidden) return;
+      activateTab(tab);
+      const panel = document.getElementById(button.getAttribute('aria-controls'));
+      panel.focus({preventScroll:true});
+      panel.scrollIntoView({block:'start'});
     });
     tabList.addEventListener('keydown',event=>{
       const available=tabs.filter(tab=>!tab.hidden);
@@ -597,20 +662,20 @@ function bind(data) {
     });
     function choices() {
       const q=box.value.trim();
-      if (box.disabled || !q && compare.length) {
+      if (controls.hidden || !q && compare.length && !replacing) {
         options.replaceChildren();
         return;
       }
-      const saved=favorites.filter(id=>!compare.includes(id));
-      const suggestions = q ? findCars(data,{q}) : saved.length ? saved.map(id=>byId.get(id)) : listResults(data,{}).cars;
+      const saved=favorites.map(id=>byId.get(id)).filter(car=>car && !compare.includes(car.id));
+      const suggestions = q ? findCars(data,{q}) : saved.length ? saved : listResults(data,{}).cars;
       const available=suggestions.filter(c=>!compare.includes(c.id));
       const heading=q ? (available.length>6?'Viser seks treff. Skriv mer for å avgrense søket.':'') :
         saved.length?'Legg til fra lagrede biler':'Prøv en av disse modellene';
       options.innerHTML = (heading?'<h2>'+heading+'</h2>':'')+
         (available.slice(0,q?6:3).map(car=>{
           const price=marketPrice(car,data.offers);
-          return `<button type="button" data-compare="${car.id}" aria-label="Legg til ${e(carTitle(car))} ${e(car.trim)}">${car.image?carImage(car,'thumb'):''}
-            <span><strong>${e(carTitle(car))}</strong><small>${e(car.trim)}</small>
+          return `<button type="button" data-compare="${car.id}">${car.image?carImage(car,'thumb',false,true):''}
+            <span><span class="visually-hidden">Legg til </span><strong>${e(carTitle(car))}</strong><small>${e(car.trim)}</small>
             ${price.value==null?'Pris avventes':nok(price.value)}${price.value!=null && !price.verified?' · Må bekreftes':''}</span>
             ${icon('plus',18)}</button>`;
       }).join('') || '<p>Ingen flere treff. Prøv en annen modell.</p>');
@@ -621,27 +686,59 @@ function bind(data) {
       event.preventDefault();
       options.querySelector('button')?.focus();
     });
-    options.addEventListener('click',event=>{
-      if (!event.target.closest('[data-compare]') || compare.length>=comparisonLimit) return;
+    selection.addEventListener('click',event=>{
+      const button=event.target.closest('[data-replace-compare]');
+      if (!button) return;
+      replacing=button.dataset.replaceCompare;
       box.value='';
+      updatePicker();
+      box.focus();
     });
-    $('#compare-share').addEventListener('click',async ()=>{
+    cancel.addEventListener('click',()=>{
+      const button=selection.querySelector('[data-replace-compare="'+CSS.escape(replacing)+'"]');
+      replacing='';
+      box.value='';
+      updatePicker();
+      button?.focus();
+    });
+    options.addEventListener('click',event=>{
+      const button=event.target.closest('[data-compare]');
+      if (!button) return;
+      box.value='';
+      if (!replacing) return;
+      event.stopPropagation();
+      const id=button.dataset.compare;
+      const next=compare.map(current=>current===replacing?id:current);
+      replacing='';
+      setComparison(next);
+      selection.querySelector('[data-replace-compare="'+CSS.escape(id)+'"]')?.focus();
+      toast('Bilvarianten er byttet');
+    });
+    share.addEventListener('click',async ()=>{
       const url = new URL(location.href);
       url.searchParams.set('biler',compare.join(','));
       if (differences.checked) url.searchParams.set('forskjeller','1');
       try { await navigator.clipboard.writeText(url.href); toast('Lenken er kopiert'); }
       catch { window.prompt('Kopier lenken til sammenligningen',url.href); }
     });
-    compareRender = () => {
-      box.disabled = compare.length>=comparisonLimit;
-      box.placeholder = box.disabled ? 'Fjern en bil for å bytte' : 'Søk etter merke, modell eller variant';
-      if (box.disabled) box.value='';
+    function updatePicker() {
+      const car = byId.get(replacing);
+      controls.hidden = !car && compare.length>=comparisonLimit;
+      cancel.hidden = !car;
+      $('#compare-search-label').textContent = car ? 'Bytt '+carTitle(car)+' · '+car.trim : 'Legg til bilvariant';
+      if (controls.hidden) box.value='';
       choices();
+    }
+    compareRender = () => {
+      if (!compare.includes(replacing)) replacing='';
+      updatePicker();
       const chosen = compare.map(id=>byId.get(id));
       $('#compare-selection').hidden = !chosen.length;
-      $('#compare-status').textContent = chosen.length+' av '+comparisonLimit+' valgte biler'+(chosen.some(c=>c.image?.startsWith('/media/modell-'))?' · Bildene er KI-illustrasjoner.':'');
-      $('#compare-cars').innerHTML = chosen.map(car=>`<li>
-        ${carImage(car,'cover')}<div class="compare-car-name"><a class="text-link" href="${carHref(car.id)}">${e(carTitle(car))}</a><span>${e(car.trim)}</span></div>
+      share.hidden = !chosen.length;
+      $('#compare-status').textContent = chosen.length ? chosen.length+' av '+comparisonLimit+' valgte bilvarianter' : 'Velg opptil tre varianter for å se hva som skiller dem.';
+      selection.innerHTML = chosen.map(car=>`<li>
+        <div class="compare-car-name"><a class="text-link" href="${carHref(car.id)}">${e(carTitle(car))}</a><span>${e(car.trim)}</span></div>
+        <button class="plain compare-swap" type="button" data-replace-compare="${e(car.id)}" aria-label="Bytt ${e(carTitle(car)+' '+car.trim)}">Bytt</button>
         <button class="icon-button light" type="button" data-remove-compare="${e(car.id)}" aria-label="Fjern ${e(carTitle(car)+' '+car.trim)}">${icon('close',17)}</button>
       </li>`).join('');
       const costLink = $('#compare-cost-link');
@@ -662,6 +759,8 @@ function bind(data) {
       $('#tab-winter').hidden = !chosen.some(car=>car.fuel==='Elbil');
       $('#tab-garage').hidden = !garagePanel.childElementCount;
       tabList.hidden = !chosen.length;
+      for (const button of themeButtons) button.hidden = document.getElementById(button.dataset.compareTab).hidden;
+      shortcuts.hidden = themeButtons.every(button=>button.hidden);
       activateTab(chosen.length ? activeTab.hidden ? tabs[0] : activeTab : null);
       if (!chosen.length) { table.replaceChildren(); return; }
       const row = (label,render,className='',source=()=>null) => {
@@ -678,7 +777,7 @@ function bind(data) {
         .map(offer=>pct(offer.rate)+' i '+offer.months+' mnd.').join(' · ') || 'Ingen registrert';
       const mainKeys = ['range','drive','seats','boot','tow','chargeMinutes'];
       const highlights = mainKeys.map(key=>specs.find(spec=>spec.key===key));
-      const remaining = specs.filter(spec=>!mainKeys.includes(spec.key));
+      const remaining = specs.filter(spec=>!mainKeys.includes(spec.key) && spec.group!=='Service');
       const section = (label,rows) => rows ? '<tr class="table-group" role="row"><th scope="colgroup" role="columnheader" colspan="'+(chosen.length+1)+'">'+label+'</th></tr>'+rows : '';
       const specRows = items=>items.map(spec=>row(spec.label,car=>specValue(car,spec),'',
         spec.key==='chargeMinutes' ? car=>car.chargeTimeSource : undefined)).join('');
@@ -693,7 +792,8 @@ function bind(data) {
         if (item.status==='unavailable') return 'Ikke tilgjengelig';
         return item.price==null?'Tilvalg · pris hos forhandler':'Tilvalg · '+nok(item.price);
       })).join('');
-      const mainRows = row('Pris',car=>nok(prices.get(car.id).value),'compare-price')+row('Prisstatus',car=>priceStatus(prices.get(car.id)))+specRows(highlights);
+      const mainRows = row('Pris',car=>nok(prices.get(car.id).value),'compare-price')+row('Prisstatus',car=>priceStatus(prices.get(car.id)))+
+        row('Serviceintervall',serviceComparisonLabel,'compare-service',car=>car.serviceSource)+specRows(highlights);
       const offers = row('Pristype',car=>prices.get(car.id).label)+
         row('Siste kildekontroll',car=>dateLabel(prices.get(car.id).checked),'',car=>prices.get(car.id).source)
         +row('Kampanjerente (nominell)',rates)+row('Aktive kampanjer',car=>carOffers(data,car.id).length);
@@ -709,11 +809,28 @@ function bind(data) {
   }
   bindFinance(data,byId,params);
   bindPurchase(data,params,compare,replaceURL,stateUI);
-  if ($('#saved-backup')) {
+  if (savedGrid) {
+    renderSavedCars();
+    renderSavedSearches();
+    $('#saved-workspace').hidden=false;
+    if (location.hash==='#lagrede-sok') $('#lagrede-sok').scrollIntoView();
+    bindShortlist($('#saved-workspace'));
+    savedSearchList.addEventListener('click',event=>{
+      const button=event.target.closest('[data-remove-saved-search]');
+      if (!button) return;
+      const position=all('button',savedSearchList).indexOf(button);
+      const entries=savedSearches(readList('searches-v1')).filter(entry=>entry.query!==button.dataset.removeSavedSearch);
+      if (!keep('searches-v1',entries)) return toast('Nettleseren kunne ikke fjerne søket.');
+      renderSavedSearches();
+      renderSavedResume();
+      const remaining=all('button',savedSearchList);
+      (remaining[Math.min(position,remaining.length-1)] || $('#saved-search-title')).focus();
+      toast('Søket er fjernet.');
+    });
     const file = $('#backup-file');
     const status = $('#backup-status');
-    const snapshot = ()=>({favorites:read('favorites'),compare:read('compare'),searches:read('searches-v1'),
-      notes:shortlistEntries(),quotes:read('mobile-quotes-v1'),priceWatches:read('mobile-price-watches-v1')});
+    const snapshot = ()=>({favorites:readList('favorites'),compare:readList('compare'),searches:readList('searches-v1'),
+      notes:shortlistEntries(),quotes:readList('mobile-quotes-v1'),priceWatches:readList('mobile-price-watches-v1')});
     $('#backup-export').addEventListener('click',()=>{
       const text = JSON.stringify(createBackup(snapshot(),$('#backup-private').checked));
       if (new TextEncoder().encode(text).length > backupLimit) { status.textContent='Kopien er større enn 1 MB.'; return; }
@@ -745,7 +862,8 @@ function bind(data) {
         }
         favorites = merged.favorites;
         compare = validIds(merged.compare);
-        filterRender?.();
+        renderSavedCars();
+        renderSavedSearches();
         stateUI();
         status.textContent='Kopien er lagt til.' +(merged.overflow?' Ekstra sammenligningsbiler ligger i Lagret.':'') +
           (merged.conflicts?' Lokale notater og tilbud ble beholdt der de var forskjellige.':'');
@@ -756,34 +874,29 @@ function bind(data) {
   }
   window.addEventListener('pageshow',event=>{
     if (!event.persisted) return;
-    favorites = savedIds(read('favorites'));
-    if (!comparePage) compare = validIds(read('compare')).slice(0,comparisonLimit);
+    const nextFavorites = savedIds(readList('favorites'));
+    const changed = favorites.join(',')!==nextFavorites.join(',');
+    favorites = nextFavorites;
+    if (!comparePage) compare = validIds(readList('compare')).slice(0,comparisonLimit);
+    if (savedGrid) {
+      if (changed) renderSavedCars();
+      else renderOtherNotes();
+      renderSavedSearches();
+    }
     if (form) filterRender();
     else stateUI();
   });
   stateUI();
+  return handleCarAction;
 }
 
 const offline = document.getElementById('offline-catalog');
 const catalog = offline ? Promise.resolve(JSON.parse(offline.textContent)) : fetch('/api/v1/catalog.json').then(response=>{
   if (!response.ok) throw new Error('Catalog failed to load');
-  if (response.headers.get('x-bilguide-offline')==='1') {
-    const indicator = document.getElementById('offline-indicator');
-    indicator.textContent='Viser lagret innhold. Priser og tilbud kan ha endret seg.';
-    indicator.dataset.cached='true';
-    indicator.hidden=false;
-  }
-  if (response.headers.get('x-bilguide-retained')==='1') {
-    const indicator = document.getElementById('offline-indicator');
-    indicator.textContent='Viser en nyere katalog som allerede er lagret på enheten.';
-    indicator.dataset.cached='true';
-    indicator.hidden=false;
-  }
   return response.json();
 });
-catalog.then(bind).catch(()=>{
-  const indicator=$('#offline-indicator');
-  indicator.dataset.failed='true';
+export const appReady = catalog.then(bind).catch(()=>{
+  const indicator=$('#catalog-status');
   indicator.innerHTML='Bildata kunne ikke lastes. <button class="plain" type="button">Prøv igjen</button>';
   indicator.hidden=false;
   indicator.querySelector('button').addEventListener('click',()=>location.reload());

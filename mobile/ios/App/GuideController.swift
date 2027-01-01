@@ -20,7 +20,7 @@ private final class GuideAssets: NSObject, WKURLSchemeHandler {
             return
         }
         let parts = url.path.split(separator: "/")
-        let isRoot = parts.count == 1 && ["index.html", "app.js", "app.css"].contains(String(parts[0]))
+        let isRoot = parts.count == 1 && ["index.html", "app.js", "app.css", "brand.svg", "logo.svg"].contains(String(parts[0]))
         let isImage = parts.count == 2 && parts[0] == "media"
             && parts[1].range(of: #"^[a-zA-Z0-9_.-]+\.webp$"#, options: .regularExpression) != nil
         guard isRoot || isImage else {
@@ -32,7 +32,7 @@ private final class GuideAssets: NSObject, WKURLSchemeHandler {
             task.didFailWithError(URLError(.fileDoesNotExist))
             return
         }
-        let types = ["html": "text/html", "css": "text/css", "js": "text/javascript", "webp": "image/webp"]
+        let types = ["html": "text/html", "css": "text/css", "js": "text/javascript", "webp": "image/webp", "svg": "image/svg+xml"]
         let mime = types[file.pathExtension] ?? "application/octet-stream"
         task.didReceive(URLResponse(url: url, mimeType: mime, expectedContentLength: data.count,
                                    textEncodingName: isImage ? nil : "utf-8"))
@@ -103,7 +103,17 @@ final class GuideController: UIViewController, WKNavigationDelegate, EKEventEdit
         super.viewDidLoad()
         GuideRoutes.attach(self)
         UNUserNotificationCenter.current().delegate = self
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: GuideController, _) in
+            controller.updateTextSize()
+        }
         loadGuide()
+    }
+
+    private func updateTextSize() {
+        guard ready else { return }
+        let base: CGFloat = 17
+        let pointSize = UIFontMetrics(forTextStyle: .body).scaledValue(for: base, compatibleWith: traitCollection)
+        call("bilGuideTextSize", String(Int((pointSize / base * 100).rounded())))
     }
 
     private func loadGuide() {
@@ -132,8 +142,9 @@ final class GuideController: UIViewController, WKNavigationDelegate, EKEventEdit
         switch type {
         case "ready":
             let drafts = costDraftFile.flatMap { try? String(contentsOf: $0, encoding: .utf8) }
-            call("bilGuideStart", UserDefaults.standard.string(forKey: journeyKey), drafts)
             ready = true
+            updateTextSize()
+            call("bilGuideStart", UserDefaults.standard.string(forKey: journeyKey), drafts)
             if let pendingRoute { open(pendingRoute); self.pendingRoute = nil }
         case "save":
             if let value, value.utf8.count <= 2_000_000 { UserDefaults.standard.set(value, forKey: journeyKey) }
@@ -143,6 +154,10 @@ final class GuideController: UIViewController, WKNavigationDelegate, EKEventEdit
             }
         case "share":
             if let value, value.count <= 4000 { share(value) }
+        case "copy-text":
+            if let value, value.count <= 4000 { UIPasteboard.general.string = value }
+        case "report-email":
+            if let value { reportEmail(value) }
         case "calendar":
             if let value, value.count <= 240 { calendar(value) }
         case "schedule-reminder":
@@ -224,6 +239,22 @@ final class GuideController: UIViewController, WKNavigationDelegate, EKEventEdit
         sheet.popoverPresentationController?.sourceView = view
         sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
         present(sheet, animated: true)
+    }
+
+    private func reportEmail(_ raw: String) {
+        struct Draft: Decodable { let subject: String; let body: String }
+        guard raw.utf8.count <= 6000,
+              let draft = try? JSONDecoder().decode(Draft.self, from: Data(raw.utf8)),
+              draft.subject.count <= 250, draft.body.count <= 2600 else { return }
+        var mail = URLComponents()
+        mail.scheme = "mailto"
+        mail.path = "hei@enkelflyt.no"
+        mail.queryItems = [URLQueryItem(name: "subject", value: draft.subject),
+                           URLQueryItem(name: "body", value: draft.body)]
+        guard let url = mail.url else { return }
+        UIApplication.shared.open(url, options: [:]) { [weak self] opened in
+            if !opened { self?.call("bilGuideMessage", "Ingen e-postapp er tilgjengelig.") }
+        }
     }
 
     private func pickBackup(_ picker: UIDocumentPickerViewController) {

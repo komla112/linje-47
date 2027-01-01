@@ -1,9 +1,9 @@
-import { carHref, carOffers, carTitle, dateLabel, marketPrice, nok, pct, priceEvidence, priceProvenance } from './core.js';
+import { carHref, carOffers, carTitle, dateLabel, escapeHtml, marketPrice, nok, pct, priceEvidence, priceProvenance } from './core.js';
 import { financingQuote, priceWithAdditions, purchaseSelection } from './purchase.js';
-import { esc } from './view.js';
 
 const ordinaryFields = ['price','deposit','years','market','setup','monthlyFee'];
 const campaignFields = ['financePrice','financeDeposit','financeYears','afterRate','introRate','introMonths','financeSetup','financeFee'];
+const boundForms = new WeakSet();
 
 function paymentCard(title,quote,terms) {
   if (quote.minimum!=null) return `<article class="panel"><h2>${title}</h2><p>Kampanjen krever minst ${nok(quote.minimum)} i egenkapital.</p></article>`;
@@ -27,7 +27,7 @@ function paymentCard(title,quote,terms) {
 
 export function bindFinance(data,byId,params) {
   const form = document.getElementById('loan-form');
-  if (!form) return;
+  if (!form || boundForms.has(form)) return;
   const field = name => form.elements[name];
   const value = name => field(name).value===''?null:field(name).valueAsNumber;
   const valid = names => names.every(name=>field(name).validity.valid);
@@ -47,12 +47,12 @@ export function bindFinance(data,byId,params) {
       const price = marketPrice(car,data.offers);
       basePrice = price.value;
       field('price').value = field('financePrice').value = priceWithAdditions(basePrice,selection) ?? '';
-      context.push(`<a class="text-link" href="${carHref(car.id)}">${esc(carTitle(car))} · ${esc(car.trim)}</a>`,esc(priceProvenance(price)));
+      context.push(`<a class="text-link" href="${carHref(car.id)}">${escapeHtml(carTitle(car))} · ${escapeHtml(car.trim)}</a>`,escapeHtml(priceProvenance(price)));
       if (selection.added) context.push('Prisen inkluderer '+nok(selection.added)+' fra valgte tilvalg, andre tillegg og eventuell ekstra levering. Bekreft at beløpene kan inngå i finansieringen.');
     }
     if (offer) {
       const checked = priceEvidence(offer);
-      context.push(`<a class="text-link" href="${esc(offer.source)}" target="_blank" rel="noopener noreferrer">Se tilbudet</a>
+      context.push(`<a class="text-link" href="${escapeHtml(offer.source)}" target="_blank" rel="noopener noreferrer">Se tilbudet</a>
         · Til ${dateLabel(offer.end)} · ${pct(offer.effective)} effektiv rente i bankens eksempel.
         ${checked.verified ? 'Sjekket hos bilmerket' : 'Vilkår må bekreftes'} ${dateLabel(offer.checked)}.`);
     } else if (requestedOffer) {
@@ -116,6 +116,7 @@ export function bindFinance(data,byId,params) {
     output.insertAdjacentHTML('beforeend',`<article class="panel"><h2>Sammenlign totalsummen</h2><p>${summary}${conditions}</p></article>`);
   }
 
+  boundForms.add(form);
   form.addEventListener('submit',event=>event.preventDefault());
   form.addEventListener('input',event=>{
     if (event.target.name==='price' && !offer && !field('intro').checked) field('financePrice').value=field('price').value;

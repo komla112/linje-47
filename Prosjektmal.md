@@ -1,10 +1,14 @@
-# Prosjektmål for Bilkjøpsguide
+# Prosjektmål for Bilkjøpsguiden
 
 En kjøper i Norge skal kunne gå fra et budsjett og noen konkrete behov til to aktuelle bilvarianter, sammenligne hva de koster å eie, og gå videre til bilmerket med et bedre beslutningsgrunnlag.
 
 ## Mål for katalogdekning
 
 Alle nye personbilvarianter som kan bestilles eller kjøpes fra norsk merkeforhandler skal kunne finnes og sammenlignes. Godkjenningskriteriet er at det norske modellutvalget for hvert aktivt merke er gjennomgått. Hver variant skal ha stabil adresse, drivlinje, salgsstatus, kontrolldato og lenke til primærkilde. Pris, rekkevidde, lading, plass, hengervekt, garanti og service skal vises med samme felter og enheter på nettsiden og i appdataene. Manglende tall markeres som uoppgitt for varianten.
+
+### Markedskontroll 27. desember 2026
+
+Katalogen har 63 merker, 251 modeller og 876 varianter. 862 av variantene er elektriske, fordelt på 240 modeller. Filteret for kinesiske elbilmerker omfatter 117 varianter fra 23 merker, inkludert kommende biler. [Arbeidsflyt og uavklarte oppføringer](research/Markedskontroll.md).
 
 ### Resultat 20. desember 2026
 
@@ -28,6 +32,18 @@ Registreringer viser hvilke modeller som ble utlevert. Den norske nybiloversikte
 - [Statens vegvesens Nybilvelger](https://dataut.vegvesen.no/dataset/nybilvelger)
 
 I denne katalogoppdateringen gav søk etter Audi Q4 åtte varianter. Makspris på 550 000 kr gav tre treff i mobilvisningen. Katalogimporten er testet mot redigeringsserveren med ugyldig pris, duplikater og gyldig utkast. Alle 16 automatiske tester og den lokale publiseringskontrollen i Cloudflare Workers bestod. Bygget har 350 HTML-sider med 376 kontrollerte interne lenker og ressurser. Prøvebygg for begge Cloudflare-miljøene er fullført.
+
+## Mål for sammenligning av plass, lading og utstyr
+
+Kjøperen skal kunne bruke egne garasjemål når én til tre biler er valgt. Sammenligningen skal oppgi klaring i centimeter per mål, vise når et mål mangler og beholde inntastingen når bilene eller visningen endres. Dataene skal bruke total lengde og bredde med utfelte speil. På mobil skal feltene, bilresultatene og kildene kunne brukes uten vannrett rulling i garasjesjekken.
+
+Utvid katalogen med kilder for lengde og bredde på minst fem modeller og tolv varianter, produsentoppgitt hurtigladetid fra 10 til 80 prosent på minst ti varianter og sammenlignbart utstyr på tre utgaver av samme modell. Vintermålingene skal fortsatt vise testbil, måling, testforhold og kilde.
+
+### Resultat 27. desember 2026
+
+- Garasjesjekken er verifisert i nettleser ved 320 og 390 piksler. Med 470 cm lengde og 205 cm bredde hadde Hyundai INSTER Cross 85,5 cm lengdeklaring og 17,5 cm breddeklaring. Tesla Model Y var 9,7 cm for lang og 7,9 cm for bred. Målene ble beholdt da sammenligningen ble endret, og Kia EV4 med uoppgitte mål fikk egen beskjed.
+- 16 varianter på seks modeller fikk kildebelagte mål. 16 varianter fikk kilder for hurtiglading fra 10 til 80 prosent. Utstyr ble kartlagt på tre Changan Deepal S05-varianter. Alle 24 automatiske tester bestod.
+- [Skjermbilde fra mobiltesten](research/skjermbilder/bilkjopsguide-garasjesjekk.jpg) · [Kilder og konkurrentanalyse](research/Internasjonal-konkurrentanalyse.md#garasjesjekk-og-bedre-datadekning)
 
 ## Mål for neste lanseringskandidat
 
@@ -56,7 +72,7 @@ Arbeidet følger rekkefølgen under. Hvert punkt avsluttes med en verifisert lev
 | --- | --- | --- | --- |
 | 1 | Publiseringskontroll | Publiserte bilder har dokumentert grunnlag. Redaktøren kan se hva som krever ny kildekontroll. | Implementert. 54 bilder avventer avklaring og holdes utenfor Cloudflare-bygget. |
 | 2 | Bilpriser og kampanjer | Prisstatus, dato og kilde følger varianten til sammenligning og regnestykke. Aktive kampanjer gjennomgås mot norske bilmerker eller importører. | 256 grunnpriser og 45 aktive tilbud bekreftet per 16. desember. |
-| 3 | Kjøpsflyt og app | Kjøper kan finne, lagre, sammenligne og beregne kostnad på liten skjerm, med tastatur og ved nettutfall. Appinstallasjon bekreftes på iPhone og Android. | Hovedflyt og tastatur verifisert i nettleser. Fysiske enheter gjenstår. |
+| 3 | Kjøpsflyt og app | Kjøper kan finne, lagre, sammenligne og beregne kostnad på liten skjerm og med tastatur på nett. iOS- og Android-appene testes også ved nettutfall. | Hovedflyt og tastatur verifisert i nettleser. Fysiske enheter gjenstår. |
 | 4 | Redaktør og drift | Utkast, publisering, backup og gjenoppretting har en dokumentert arbeidsflyt. Bygg, datavalidering og release-kontroll kan gjentas. | Implementert og dokumentert. Gjennomfør prøve av backup og gjenoppretting på kontoens prøvedatabase. |
 | 5 | Cloudflare prøvepublisering | Worker, D1 og Access er verifisert på en prøveadresse, med sjekk av offentlig side og innlogget redaktør. | Lokalt verifisert. Prøvemiljø må kobles til D1, Access og et prøvedomene. |
 | 6 | Lanseringsgjennomgang | Domenet og kontaktpunktet er bestemt. Førstegangskjøpere prøver hovedflyten, og alvorlige feil rettes før åpning. | Gjenstår etter prøvepublisering. |
@@ -73,7 +89,7 @@ Katalogen har 135 varianter, 8 aktive kampanjer og 5 artikler. 122 varianter har
 | Bilvelger | Søket skal holde fast ved krav til pris, rekkevidde, seter, bagasje, henger og drivhjul. Biler med manglende tall kan vises som uavklarte. |
 | Kortliste | Favoritter og sammenligning skal være tilgjengelige videre i kjøpsreisen. Brukeren skal kunne ta valgte varianter direkte til regnestykket. |
 | Eierkostnad | Sammenligning over samme periode og kjørelengde. Vis verditap, renter og gebyrer, energi, forsikring, vedlikehold og øvrige utgifter som egne poster. |
-| App og nettside | Den samme guiden skal fungere på mobil, desktop og som installerbar webapp. Tidligere besøkte sider skal kunne åpnes ved nettutfall. |
+| App og nettside | Nettsiden fungerer på mobil og desktop. iOS- og Android-appene har innebygget katalog og kjøpsverktøy ved nettutfall. |
 | Drift | Cloudflare bygget skal beholde D1, kildesporing og beskyttet redigering. Før utrulling skal byggeprosessen og kjøpsflyten verifiseres. |
 | Brukertest | Minst fire av fem førstegangskjøpere finner to relevante varianter på under to minutter. De skal kunne forklare prisstatusen og hva som inngår i eierkostnaden. |
 
@@ -96,7 +112,6 @@ Koble prøvemiljøet til en egen D1-database, redaktørtilgang i Cloudflare Acce
 - Bilvelgeren ble testet fra budsjett og rekkevidde til kortliste, sammenligning og eierkostnad.
 - I mobilvisning på 390 px ble søk etter varianter, bytte av biler og fast navigasjon testet. Eierkostnaden vises før de utvidbare innstillingene.
 - Kalkulatoren ble testet med manglende forbrukstall, egendefinert forbruk og en kampanjerente som endres ved slutten av kampanjeperioden.
-- Ved simulert nettutfall lastet nettleseren en tidligere åpnet bilside og regnet ut eierkostnaden med den lagrede katalogen.
 - Cloudflare Worker kjørte lokalt med D1. Bilvelger, eierkostnad og katalogens API svarte, og redigeringen var stengt uten konfigurert Access.
 
 Målet på to minutter gjenstår å måle med førstegangskjøpere. Installering på fysiske enheter og publisering på eget domene gjenstår.

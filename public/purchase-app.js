@@ -1,6 +1,6 @@
 import { carHref, carOffers, carTitle, comparisonLimit, dateLabel, findCars, marketPrice, nok, decimal, pct, priceEvidence, priceProvenance, priceStatus, today } from './core.js';
-import { carCard, carImage, esc, option } from './view.js';
-import { buyerCriteria, buyerMatches, ownershipCost } from './purchase.js';
+import { carCard, carImage, esc, external, option } from './view.js';
+import { buyerCriteria, buyerMatches, defaultOwnershipCar, ownershipAmountLabels, ownershipCost, priceWithAdditions, purchaseSelection } from './purchase.js';
 import { driveChecklist, savedNote } from './journey-backup.js';
 
 function loadSettings(key) {
@@ -14,9 +14,14 @@ function saveSettings(key,value) {
 }
 
 const shortlistKey = 'shortlist-v1';
+const ownershipKey = 'ownership-v1';
 
 export function shortlistEntries() {
   return loadSettings(shortlistKey);
+}
+
+export function ownershipDraft() {
+  return loadSettings(ownershipKey);
 }
 
 function quoteSummary(entry) {
@@ -26,10 +31,10 @@ function quoteSummary(entry) {
   return 'Eget tilbud '+nok(entry.price)+validity;
 }
 
-export function shortlistCard(car,entry) {
+export function shortlistCard(car,entry, unavailable = false) {
   entry = savedNote(entry);
   const variant=esc(carTitle(car)+' '+car.trim);
-  return `<details class="shortlist-details"><summary>Prøvekjøring og tilbud<span class="visually-hidden"> for ${variant}</span><small data-shortlist-summary>${esc(quoteSummary(entry))}</small></summary>
+  return `<details class="shortlist-details"><summary>${unavailable?'Prøvekjøring og tilbud for '+variant:'Prøvekjøring og tilbud<span class="visually-hidden"> for '+variant+'</span>'}<small data-shortlist-summary>${esc(quoteSummary(entry))}</small></summary>
     <form data-shortlist-car="${esc(car.id)}">
     <fieldset><legend>Sjekket på prøvekjøring</legend>${driveChecklist.map(([key,label])=>
       `<label class="check-label"><input type="checkbox" name="checks" value="${key}"${entry.checks?.includes(key)?' checked':''}> ${label}</label>`).join('')}</fieldset>
@@ -37,7 +42,7 @@ export function shortlistCard(car,entry) {
     <fieldset><legend>Skriftlig forhandlertilbud</legend><div class="shortlist-fields">
     <label>Kontantpris levert (kr)<input type="number" name="price" value="${esc(entry.price)}" min="1" max="25000000" inputmode="numeric" placeholder="Inkludert avtalte tillegg"></label>
     <label>Gyldig til<input type="date" name="until" value="${esc(entry.until)}"></label></div></fieldset>
-    <div class="purchase-actions"><button class="button dark small" type="submit">Lagre</button><a class="text-link" href="/eierkostnad/?biler=${esc(car.id)}">Beregn eierkostnad</a></div>
+    <div class="purchase-actions"><button class="button dark small" type="submit">Lagre</button>${unavailable?'':'<a class="text-link" href="/eierkostnad/?biler='+esc(car.id)+'">Beregn eierkostnad</a>'}</div>
     <p class="source-meta shortlist-status" role="status"></p></form></details>`;
 }
 
@@ -72,7 +77,7 @@ function bindBuyer(data,syncButtons) {
   const more = document.getElementById('buyer-more');
   const grid = document.getElementById('buyer-confirmed');
   const alt = document.getElementById('buyer-uncertain');
-  const submit = form.querySelector('[type=submit]');
+  const submit = steps[1].querySelector('[type=submit]');
   const presets = [...form.querySelectorAll('[data-budget]')];
   const saved = buyerCriteria(loadSettings(key));
   for (const [name,value] of Object.entries(saved)) {
@@ -156,7 +161,6 @@ function bindBuyer(data,syncButtons) {
     fields.price.value = fields.price.value===btn.dataset.budget?'':btn.dataset.budget;
     update();
   });
-  document.getElementById('buyer-next').addEventListener('click',()=>{if(form.reportValidity()) {step(2);update();}});
   document.getElementById('buyer-back').addEventListener('click',()=>step(1));
   more.addEventListener('click',()=>showNext(grid,matches.confirmed,more,card));
   form.addEventListener('submit',event=>{
@@ -184,6 +188,9 @@ function bindBuyer(data,syncButtons) {
     document.getElementById('buyer-results-title').focus({preventScroll:true});
     output.scrollIntoView({block:'start'});
   });
+  form.querySelector('.priorities').disabled=false;
+  for (const element of form.querySelectorAll('[data-buyer-script]')) element.hidden=false;
+  form.querySelector('#buyer-next span').textContent='Neste';
   update();
 }
 
@@ -233,8 +240,7 @@ function monthlyDifference(estimate,baseline,years) {
 function bindOwnership(data,params,storedComparison,setUrl) {
   const form = document.getElementById('ownership-form');
   if (!form) return;
-  const key='ownership-v1';
-  const saved=loadSettings(key);
+  const saved=ownershipDraft();
   const details=saved.inputs && typeof saved.inputs==='object' ? saved.inputs : {};
   const byId=new Map(data.cars.map(car=>[car.id,car]));
   const source=params.get('biler')?.split(',') || (storedComparison.length ? storedComparison : saved.cars || []);
@@ -259,7 +265,22 @@ function bindOwnership(data,params,storedComparison,setUrl) {
   function settings() {
     return Object.fromEntries([...form.elements].filter(field=>field.name && field.type==='number').map(field=>[field.name,field.valueAsNumber]));
   }
-  function persist() { saveSettings(key,{cars:selected,settings:settings(),inputs:details}); }
+  function persist() { return saveSettings(ownershipKey,{cars:selected,settings:settings(),inputs:details}); }
+  const linkedCar = selected.length===1 && byId.get(params.get('biler'));
+  if (linkedCar) {
+    const additions=purchaseSelection(linkedCar,params);
+    const base=marketPrice(linkedCar,data.offers);
+    const price=priceWithAdditions(base.value,additions);
+    if (additions.added>0 && price>0 && price<=25000000) {
+      const input=details[linkedCar.id] ||= {};
+      Object.assign(input,{price,offerId:'',useQuote:false,fromVariant:true,variantPriceSource:base.source});
+      if (persist()) {
+        const url=new URL(location.href);
+        for (const name of ['utstyr','tillegg','levering']) url.searchParams.delete(name);
+        setUrl(url);
+      }
+    }
+  }
   function showMatches() {
     const query=search.value.trim();
     const matches=query ? findCars(data,{q:query,sort:'name'}).filter(car=>!selected.includes(car.id)) : [];
@@ -285,8 +306,6 @@ function bindOwnership(data,params,storedComparison,setUrl) {
   }
   const offersFor = car => carOffers(data,car.id).filter(offer=>offer.kind==='Rente');
   function values(car) {
-    const electricity=car.fuel==='Elbil';
-    const plugIn=car.fuel==='Ladbar hybrid';
     const settings=details[car.id] || {};
     const promotion=offersFor(car).find(offer=>offer.id===settings.offerId);
     const market=marketPrice(car,data.offers);
@@ -298,13 +317,13 @@ function bindOwnership(data,params,storedComparison,setUrl) {
     const fromQuote=customPrice && !promotion && settings.useQuote && price===quote?.price && (!quote.until || quote.until>=today());
     const priceConfirmed=fromQuote || !customPrice && (promotion
       ? promotion.financePrice!=null && priceEvidence(promotion).verified : market.verified);
-    const priceNote=fromQuote ? 'Ditt skriftlige forhandlertilbud' : customPrice ? 'Ditt prisanslag' : promotion && promotion.financePrice!=null
+    const fromVariant = customPrice && !promotion && !fromQuote && settings.fromVariant;
+    const priceNote=fromQuote ? 'Ditt skriftlige forhandlertilbud' : customPrice
+      ? fromVariant ? 'Ditt prisanslag med tillegg fra bilsiden' : 'Ditt prisanslag' : promotion && promotion.financePrice!=null
       ? priceProvenance({value:price,...priceEvidence(promotion)}) : priceProvenance(market);
     return {
-      resalePercent:50,insuranceAnnual:10000,serviceAnnual:5000,
-      powerShare:electricity?100:plugIn?50:0,
-      energyUse:electricity?car.energyUse:plugIn?null:0,
-      fuelUse:electricity?0:plugIn?null:car.fuelUse,...settings,price,promotion,priceNote,priceConfirmed,
+      ...defaultOwnershipCar(car),...settings,price,promotion,priceNote,priceConfirmed,
+      priceSource:fromVariant && /^https?:\/\//i.test(settings.variantPriceSource) ? settings.variantPriceSource : '',
       campaignSetup:Object.hasOwn(settings,'campaignSetup')?settings.campaignSetup:promotion?.setup,
       campaignFee:Object.hasOwn(settings,'campaignFee')?settings.campaignFee:promotion?.monthlyFee
     };
@@ -341,6 +360,7 @@ function bindOwnership(data,params,storedComparison,setUrl) {
     }).join('');
   }
   function compute() {
+    results.hidden=!selected.length;
     basis.hidden=!selected.length;
     settingsBox.hidden=!selected.length;
     const hasPlug=selected.some(id=>['Elbil','Ladbar hybrid'].includes(byId.get(id).fuel));
@@ -359,7 +379,7 @@ function bindOwnership(data,params,storedComparison,setUrl) {
       electricityMix.textContent='Gjennomsnittlig strømpris i regnestykket er '+decimal(average)+' kr/kWh.';
     }
     if (!selected.length) {
-      results.innerHTML='<div class="panel empty"><h2>Velg en bil</h2><p>Se eierkostnaden for én bil, eller legg til flere for å sammenligne.</p></div>';
+      results.replaceChildren();
       return;
     }
     const common=settings();
@@ -389,7 +409,7 @@ function bindOwnership(data,params,storedComparison,setUrl) {
         notes.set(id,'Velg ordinært lån med 100 % egenkapital for å beregne kontantkjøp.');
       }
       const estimate=valid ? ownershipCost(common,inputs) : null;
-      return estimate && {...estimate,finance:estimate.interest+estimate.fees,priceNote:inputs.priceNote,priceConfirmed:inputs.priceConfirmed};
+      return estimate && {...estimate,finance:estimate.interest+estimate.fees,priceNote:inputs.priceNote,priceSource:inputs.priceSource,priceConfirmed:inputs.priceConfirmed};
     });
     const hasAny=estimates.some(Boolean);
     const completeComparison=estimates.length>1 && estimates.every(estimate=>estimate && !estimate.missingFees && estimate.priceConfirmed);
@@ -397,29 +417,36 @@ function bindOwnership(data,params,storedComparison,setUrl) {
     const header='<tr><th scope="col">Kostnad over '+esc(decimal(common.years))+' år</th>'+selected.map(id=>'<th scope="col">'+esc(carTitle(byId.get(id)))+'<small>'+esc(byId.get(id).trim)+'</small></th>').join('')+'</tr>';
     const row = ([label,key]) => '<tr><th scope="row">'+label+'</th>'+estimates.map(item=>'<td>'+esc(nok(item?.[key]))+'</td>').join('')+'</tr>';
     const breakdownOpen=results.querySelector('.ownership-breakdown')?.open;
-    results.innerHTML='<h2 class="ownership-result-title" tabindex="-1">Anslått eierkostnad per måned</h2>'+
-      '<p class="ownership-period">Gjennomsnitt over '+decimal(common.years)+' år med '+decimal(common.annualKm)+' km i året</p>'+
-      (estimates.length>1 && hasAny && !completeComparison ?
-        '<p class="source-meta">Pris, forbruk eller gebyrer må avklares før differansen vises.</p>' : '')+
+    const openCards=new Set([...results.querySelectorAll('.ownership-card-breakdown[open]')].map(details=>details.dataset.summaryCar));
+    results.innerHTML='<div class="ownership-summary-heading"><div><h2 class="ownership-result-title" tabindex="-1">Anslått eierkostnad</h2>'+
+      '<p class="ownership-period">'+decimal(common.years)+' år · '+decimal(common.annualKm)+' km per år</p></div>'+
+      '<button class="button light small" data-edit-basis type="button" aria-controls="ownership-basis">Juster tall</button></div>'+
       '<div class="cards ownership-summary">'+selected.map((id,index)=>{
         const car=byId.get(id);
         const estimate=estimates[index];
         const name=esc(carTitle(car));
         const trim=esc(car.trim);
         return '<article class="panel ownership-summary-card"><h3>'+name+'</h3><small>'+trim+'</small>'+
-          (estimate ? '<strong class="ownership-estimate">'+nok(estimate.monthly)+' <small>/ mnd.</small></strong><p>'+esc(estimate.priceNote)+'</p>'+
+          (estimate ? '<dl class="ownership-amounts">'+Object.entries(ownershipAmountLabels).map(([key,label])=>
+            '<div><dt>'+label+'</dt><dd'+(key==='monthly'?' class="ownership-estimate"':'')+'>'+nok(estimate[key])+'</dd></div>').join('')+'</dl>'+
+            '<p>'+esc(estimate.priceNote)+(estimate.priceSource ? ' · '+external(estimate.priceSource,'Kilde for grunnprisen') : '')+'</p>'+
+            (estimate.missingFees?'<p class="loan-incomplete">Kampanjelånet mangler ett eller flere gebyrer.</p>':'')+
             (baseline ? monthlyDifference(estimate,baseline,common.years) : '')+
-            monthlyBreakdown(estimate,common.years)+
-            '<dl class="ownership-payments"><div><dt>Betales per måned i starten</dt><dd>'+nok(estimate.monthlyPayments)+'</dd></div><div><dt>Betales ved kjøp</dt><dd>'+nok(estimate.cashAtPurchase)+'</dd></div></dl>'+
-            (estimate.missingFees?'<p class="loan-incomplete">Kampanjelånet mangler ett eller flere gebyrer.</p>':'')
+            '<details class="ownership-card-breakdown" data-summary-car="'+id+'"'+(openCards.has(id)?' open':'')+'><summary>Se regnestykket</summary>'+monthlyBreakdown(estimate,common.years)+'</details>'
             : '<strong>Mangler tall</strong><p>'+esc(notes.get(id)||'Sjekk kjøpspris, forbruk og andre tall for bilen.')+'</p>')+
           '<button class="plain ownership-edit" data-edit-car="'+id+'" type="button">'+(estimate?'Juster bilens tall':'Fyll inn tall')+
           '<span class="visually-hidden"> for '+name+' '+trim+'</span></button></article>';
       }).join('')+
-      '</div>'+(hasAny ? '<details class="panel ownership-breakdown"'+(breakdownOpen?' open':'')+'><summary>Se hva kostnaden består av</summary><div class="compare-scroll" data-cars="'+selected.length+'" tabindex="0" role="region" aria-label="Kostnader side om side"><table><thead>'+header+'</thead><tbody>'+textCost.map(row).join('')+'</tbody></table></div></details>' : '');
+      '</div>'+(estimates.length>1 && hasAny && !completeComparison ?
+        '<p class="source-meta">Pris, forbruk eller gebyrer må avklares før differansen vises.</p>' : '')+
+      (hasAny ? '<details class="panel ownership-breakdown"'+(breakdownOpen?' open':'')+'><summary>Se hva kostnaden består av</summary><div class="compare-scroll" data-cars="'+selected.length+'" tabindex="0" role="region" aria-label="Kostnader side om side"><table><thead>'+header+'</thead><tbody>'+textCost.map(row).join('')+'</tbody></table></div></details>' : '');
   }
 
   results.addEventListener('click',event=>{
+    if (event.target.closest('[data-edit-basis]')) {
+      form.elements.annualKm.focus();
+      return;
+    }
     if (event.target.closest('[data-edit-common]')) {
       const field=basis.querySelector('input:invalid') || settingsBox.querySelector('input:invalid');
       if (field && settingsBox.contains(field)) settingsBox.open=true;
@@ -446,6 +473,8 @@ function bindOwnership(data,params,storedComparison,setUrl) {
     details[id] ||= {};
     details[id].price=quote.price;
     details[id].useQuote=true;
+    delete details[id].fromVariant;
+    delete details[id].variantPriceSource;
     price.value=quote.price;
     persist(); compute();
     price.focus();
@@ -457,15 +486,21 @@ function bindOwnership(data,params,storedComparison,setUrl) {
       details[id] ||= {};
       const key = input.dataset.costField==='price' && values(byId.get(id)).promotion ? 'offerPrice' : input.dataset.costField;
       details[id][key]=input.value!=='' && input.validity.valid ? input.valueAsNumber : null;
-      if (key==='price') delete details[id].useQuote;
+      if (key==='price') {
+        delete details[id].useQuote;
+        delete details[id].fromVariant;
+        delete details[id].variantPriceSource;
+      }
     } else if (!input.name) return;
     persist(); compute();
   });
   form.addEventListener('change',event=>{
     if (event.target.type!=='number' && !event.target.matches('[data-cost-offer]')) return;
     const estimate=results.querySelector('.ownership-estimate');
-    status.textContent=estimate ? 'Eierkostnaden er oppdatert. '+[...results.querySelectorAll('.ownership-summary-card')].map(card=>
-      card.querySelector('h3').textContent+' '+(card.querySelector('.ownership-estimate')?.textContent || 'mangler tall')).join('. ') :
+    status.textContent=estimate ? 'Eierkostnaden er oppdatert. '+[...results.querySelectorAll('.ownership-summary-card')].map(card=>{
+      const amount=card.querySelector('.ownership-estimate');
+      return card.querySelector('h3').textContent+' '+(amount ? amount.textContent+' per måned' : 'mangler tall');
+    }).join('. ') :
       results.querySelector('h2')?.textContent || '';
   });
   carsBox.addEventListener('change',event=>{
